@@ -1,1580 +1,537 @@
-string button.Esign_Integration(String id,String userid,String loan_id,String mode)
+string standalone.CSEL_E_SIGN_JSON_PAYLOAD(Int loan_application_id,String template_id)
 {
-//function start
-dmp = Map();
-dmp.put("From","Deluge Function");
-dmp.put("Function Name","Esign_Integration");
-dmp.put("Name","Esign_Integration");
-//Params - id(Post sanction record ID)
-// id = "564272000129243860";
-// loan_id = "564272000129159263";
-// userid = "564272000072125245";
+Generate_URL = "/v1/features/CHOLA_INTERNAL/actions/generate_document";
+get_loan_application = zoho.crm.getRecordById("Accounts",loan_application_id);
+get_config_module = zoho.crm.searchRecords("Configuration_Module","(Name:equals:" + template_id + ")");
+// info get_config_module;
+get_post_sanction = zoho.crm.getRelatedRecords("Post_Sanction","Accounts",loan_application_id);
+info template_id;
 try 
 {
-	loan = zoho.crm.getRecordById("Accounts",loan_id);
-	info loan;
-	purpose = loan.get("Loan_Purpose");
-	application_no = loan.get("Loan_Application_No");
-	//info application_no;
-	app_email = loan.get("Entity_Email");
-	phone = loan.get("Phone");
-	loan_type = loan.get("Loan_Product_Type");
-	constitution = loan.get("Constitution_Type");
-	post_sanction = zoho.crm.getRecordById("Post_Sanction",id);
-	applicants = zoho.crm.getRelatedRecords("Contacts","Accounts",loan_id);
-	recommendation = zoho.crm.getRelatedRecords("Overall_Eligibility","Accounts",loan_id);
-	recommendation_id = recommendation.get(0).get("id");
-	recommendation = zoho.crm.getRecordById("Overall_Eligibility",recommendation_id);
-	IsHybrid = loan.get("Pick_List_34") == "Yes";
-	//insurance_config_mod = zoho.crm.searchRecords("Configuration_Module","(Name:equals:Insurance Template)");
-	curr_date = zoho.currentdate;
-	dateMap = {"Jan":"01","Feb":"02","Mar":"03","Apr":"04","May":"05","Jun":"06","Jul":"07","Aug":"08","Sep":"09","Oct":"10","Nov":"11","Dec":"12"};
-	curr_list = curr_date.toList("-");
-	curr_date = curr_list.get(0) + "-" + dateMap.get(curr_list.get(1)) + "-" + curr_list.get(2);
-	//info curr_date;
-	company_list = {"Private Ltd","Public Ltd","Limited Liability Partnership","OPC - One Person Company","HUF","Trust","Society"};
-	signers = List();
-	signers_details = Map();
-	template_list = List();
-	finalDetails = Map();
-	finalDetails.put("display_on_page","custom");
-	finalDetails.put("expire_in_days","1");
-	finalDetails.put("file_name",application_no + ".pdf");
-	//Json structure creation start
-	query = "select Values_List from Configuration_Module where (Name='API_118' and API_Name='Esign API Structure') order by Created_Time desc limit 0,1";
-	queryMap = Map();
-	queryMap.put("select_query",query);
-	//info queryMap;
-	esign_template = invokeurl
-	[
-		url :"https://www.zohoapis.in/crm/v8/coql"
-		type :POST
-		parameters:queryMap.toString()
-		connection:"zohocrmall"
-	];
-	esign_template = esign_template.get("data").get(0).get("Values_List").toMap();
-	// Start -Esign checkbox value 
-	//Commercial = loan.get("Consent_Checkbox1");
-	//Season = loan.get("Consent_Checkbox2");
-	//adding for dynmic loan type
-	esign_template.put("Loan_type",loan.get("Loan_Product_Type").toUpperCase());
-	esign_template.put("loan_type",loan.get("Loan_Product_Type"));
-	esign_template.put("checkbox1Checked",loan.get("Consent_Checkbox1"));
-	esign_template.put("checkbox2Checked",loan.get("Consent_Checkbox2"));
-	//End- Esign checkbox value 
-	//Soleprop template
-	if(loan.get("Loan_Product_Type").equalsIgnoreCase("Business Loan") && loan.get("Constitution_Type").equalsIgnoreCase("Sole Proprietor"))
+	if(template_id == "CIFCL Consent Letter")
 	{
-		if(loan.get("Facility_Type").equalsIgnoreCase("Term Loan"))
+		//CIFCL - start /// ifNull(get_loan_application.get("Disbursal_Date_and_Time").todate(),"")
+		//fetching Employee_code usiNG APi
+		PAN_PAYLOAD = Map();
+		PAN_LIST = List();
+		PAN_LIST.add(get_loan_application.get("Entity_PAN"));
+		PAN_PAYLOAD.put("PAN_NO",PAN_LIST);
+		try 
 		{
-			esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign BL_TL_SoleProp","Template"));
-			esign_coord_query = "select id from Configuration_Module where (Name='API_120' and API_Name='Esign API Structure Sign Coordinates BL Sole') order by Created_Time desc limit 0,1";
+			CIFCL_EMPLOYEE_CODE = standalone.CSEL_API_MANAGER(loan_application_id,"CIFCL_EMPLOYEE_CODE_USING_PAN_MOBILE",PAN_PAYLOAD.tomap(),null);
+			CIFCL_EMP_CODE = CIFCL_EMPLOYEE_CODE.getJSON("data").get(0).getJSON("EMPLOYEE_CODE");
 		}
-		else if(IsHybrid)
+		catch (err)
 		{
-			// 			esign_template.put("templateId","B-L-TRADITIONAL-20260530-7956");
-			// 			esign_coord_query = "select id from Configuration_Module where (Name='API_BL_HYBRID_OD_Non_Sole_Prop' and API_Name='Esign API Structure Sign Coordinates BL NonSole Hybrid') order by Created_Time desc limit 0,1";
-			esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign BL_OD_Hybrid_SoleProp","Template"));
-			esign_coord_query = "select id from Configuration_Module where (Name='API_BL_HYBRID_OD_Sole_Prop' and API_Name='Esign API Structure Sign Coordinates BL Sole Hybrid') order by Created_Time desc limit 0,1";
+			CIFCL_EMP_CODE = "XXXXXX";
+		}
+		// 		info CIFCL_EMPLOYEE_CODE;
+		get_employement_details = zoho.crm.searchRecords("Employment_Details","(Loan_Application:equals:" + loan_application_id + ")");
+		E_SIGN_PAYLOAD = Map();
+		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
+		E_SIGN_PAYLOAD.put("employee_name",get_loan_application.get("Name1"));
+		E_SIGN_PAYLOAD.put("employee_code",CIFCL_EMP_CODE);
+		E_SIGN_PAYLOAD.put("employee_department",get_employement_details.get(0).get("Dept"));
+		E_SIGN_PAYLOAD.put("employee_designation",get_employement_details.get(0).get("Designation"));
+		E_SIGN_PAYLOAD.put("employee_location",get_employement_details.get(0).get("Office_City"));
+		E_SIGN_PAYLOAD.put("employee_loan_amount",get_loan_application.get("Sanctioned_Loan_Amount"));
+		E_SIGN_PAYLOAD.put("employee_loan_application_number",get_loan_application.get("Loan_Application_No"));
+		E_SIGN_PAYLOAD.put("employee_loan_date",zoho.currentdate);
+		E_SIGN_PAYLOAD.put("place",get_employement_details.get(0).get("Office_City"));
+		E_SIGN_PAYLOAD.put("date",zoho.currentdate);
+		// 			info E_SIGN_PAYLOAD;
+		//CIFCL - end	
+	}
+	else if(template_id == "Internal BT")
+	{
+		Applicant_data = zoho.crm.getRelatedRecords("Contacts","Accounts",loan_application_id);
+		// verification_data = zoho.crm.getRelatedRecords("Applicants_Details","Accounts",loan_application_id);
+		///
+		query = "select id, Type_of_Applicant from Applicants_Details where (Name='" + Applicant_data.get(0).get("LAN_NO") + "' and Type_of_Applicant='Applicant')  order by Created_Time desc limit 0,10";
+		queryMap = Map();
+		queryMap.put("select_query",query);
+		resp = invokeurl
+		[
+			url :"https://www.zohoapis.in/crm/v8/coql"
+			type :POST
+			parameters:queryMap.toString()
+			connection:"zohocrmall"
+		];
+		info resp;
+		info resp.get("data").get(0).get("id");
+		verification_data = resp.get("data");
+		////
+		E_SIGN_PAYLOAD = Map();
+		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
+		E_SIGN_PAYLOAD.put("date",zoho.currentdate);
+		if(get_loan_application.get("Constitution_Type") == "Partnership" || get_loan_application.get("Constitution_Type") == "Private Ltd" || get_loan_application.get("Constitution_Type") == "Public Ltd" || get_loan_application.get("Constitution_Type") == "Limited Liability Partnership" || get_loan_application.get("Constitution_Type") == "HUF" || get_loan_application.get("Constitution_Type") == "Trust" || get_loan_application.get("Constitution_Type") == "Society" || get_loan_application.get("Constitution_Type") == "OPC - One Person Company" || get_loan_application.get("Constitution_Type") == "Sole Proprietor" && get_loan_application.get("Sub_Loan_Type") == "BL Non Individual")
+		{
+			E_SIGN_PAYLOAD.put("entity_or_applicant_name",get_loan_application.get("Entity_Name"));
 		}
 		else
 		{
-			esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign BL_OD_SoleProp","Template"));
-			esign_coord_query = "select id from Configuration_Module where (Name='API_BLOD_Sole_Prop' and API_Name='Esign API Structure Sign Coordinates BL Sole') order by Created_Time desc limit 0,1";
+			E_SIGN_PAYLOAD.put("entity_or_applicant_name",get_loan_application.get("Name1"));
 		}
-	}
-	//Nonsole template
-	else if(loan.get("Loan_Product_Type").equalsIgnoreCase("Business Loan") && !loan.get("Constitution_Type").equalsIgnoreCase("Sole Proprietor"))
-	{
-		info "into 1";
-		if(loan.get("Facility_Type").equalsIgnoreCase("Term Loan"))
+		E_SIGN_PAYLOAD.put("applicant_name",get_loan_application.get("Name1"));
+		E_SIGN_PAYLOAD.put("insurer1_type","Borrower");
+		//Existing loan agreement number
+		get_verification = zoho.crm.getRecordById("Applicants_Details",verification_data.get(0).get("id"));
+		Existing_Loan_Agreement_no = "";
+		Existing_Loan_amount = "";
+		payees_list = List();
+		Count = 1;
+		old_agreement_no = "";
+		foreclosure_sum = 0;
+		for each  fore_sum in get_verification.get("Fore_Closure_Details")
 		{
-			esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign BL_TL_NonSoleProp","Template"));
-			esign_coord_query = "select id from Configuration_Module where (Name='API_121' and API_Name='Esign API Structure Sign Coordinates BL NonSole') order by Created_Time desc limit 0,1";
+			foreclosure_sum = foreclosure_sum + fore_sum.get("Fore_Closure_Amount_With_FC_Charges");
 		}
-		else if(IsHybrid)
+		for each  app_no in get_verification.get("Posidex")
 		{
-			esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign BL_OD_Hybrid_NonSoleProp","Template"));
-			esign_coord_query = "select id from Configuration_Module where (Name='API_BL_HYBRID_OD_Non_Sole_Prop' and API_Name='Esign API Structure Sign Coordinates BL NonSole Hybrid') order by Created_Time desc limit 0,1";
-		}
-		else
-		{
-			info "into 2";
-			esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign BL_OD_NonSoleProp","Template"));
-			esign_coord_query = "select id from Configuration_Module where (Name='API_BLOD_Non_Sole_Prop' and API_Name='Esign API Structure Sign Coordinates BL NonSole') order by Created_Time desc limit 0,1";
-		}
-	}
-	// personal & professional loan template
-	else if(loan.get("Loan_Product_Type").equalsIgnoreCase("Personal Loan") || loan.get("Loan_Product_Type").equalsIgnoreCase("Professional Loan"))
-	{
-		if(loan.get("Facility_Type").equalsIgnoreCase("Term Loan"))
-		{
-			esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign PL_PR_TL","Template"));
-			esign_coord_query = "select id from Configuration_Module where (Name='API_119' and API_Name='Esign API Structure Sign Coordinates PL') order by Created_Time desc limit 0,1";
-		}
-		else if(IsHybrid)
-		{
-			esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign PL_PR_OD_Hybrid","Template"));
-			esign_coord_query = "select id from Configuration_Module where (Name='API_PL_PR_HYBRID_OD' and API_Name='Esign API Structure Sign Coordinates PL PR Hybrid') order by Created_Time desc limit 0,1";
-		}
-		else
-		{
-			esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign PL_PR_OD_FLEXI","Template"));
-			esign_coord_query = "select id from Configuration_Module where (Name='API_PL_PR_OD' and API_Name='Esign API Structure Sign Coordinates PL PR') order by Created_Time desc limit 0,1";
-		}
-	}
-	// esign coordinates integration start 
-	//CTLZ-77400 -X Post Sanction Start
-	else if(loan.get("Loan_Product_Type").equalsIgnoreCase("Cross Sell Loan"))
-	{
-		if(loan.get("Facility_Type").equalsIgnoreCase("Term Loan"))
-		{
-			esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign PL_PR_TL","Template"));
-			esign_coord_query = "select id from Configuration_Module where (Name='API_123' and API_Name='Esign API Structure Sign Coordinates CS') order by Created_Time desc limit 0,1";
-		}
-		// 		else if(IsHybrid)
-		// 		{
-		// 			esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign PL_PR_OD_Hybrid","Template"));
-		// 			esign_coord_query = "select id from Configuration_Module where (Name='API_PL_PR_HYBRID_OD' and API_Name='Esign API Structure Sign Coordinates PL PR Hybrid') order by Created_Time desc limit 0,1";
-		// 		}
-		// 		else
-		// 		{
-		esign_template.put("templateId",standalone.fetch_bridge_details("Letter","Esign PL_PR_OD_FLEXI","Template"));
-		esign_coord_query = "select id from Configuration_Module where (Name='API_PL_PR_OD' and API_Name='Esign API Structure Sign Coordinates PL PR') order by Created_Time desc limit 0,1";
-		// 		}
-	}
-	//CTLZ-77400 -X Post Sanction Start
-	info loan.get("Loan_Product_Type");
-	queryMap = Map();
-	queryMap.put("select_query",esign_coord_query);
-	sign_coordinates_id = invokeurl
-	[
-		url :"https://www.zohoapis.in/crm/v8/coql"
-		type :POST
-		parameters:queryMap.toString()
-		connection:"zohocrmall"
-	];
-	sign_coordinates_id = zoho.crm.getRecordById("Configuration_Module",sign_coordinates_id.get("data").get(0).get("id"));
-	sign_coordinates_data = invokeurl
-	[
-		url :"https://www.zohoapis.in/crm/v8/files?id=" + sign_coordinates_id.get("Sign_Coordinates").get(0).get("file_Id")
-		type :GET
-		connection:"zohocrmall"
-	];
-	sign_coordinates_data = sign_coordinates_data.getFileContent();
-	//Repayment page extention
-	tenure = ifnull(post_sanction.get("Loan_Tenure"),0).toNumber();
-	start_page = sign_coordinates_id.get("Value").toNumber();
-	pages = {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20};
-	repayment_pages = ceil(tenure / 24).toNumber();
-	info tenure;
-	info start_page;
-	info repayment_pages;
-	//PDRP-66497 - updated by muthu
-	// 	if((tenure % 23) != 0)
-	// 	{
-	// 		repayment_pages = repayment_pages + 1;
-	// 	}
-	//PDRP-66497 - updated by muthu
-	// esign coordinates integration end 
-	sign_coordinates = Map();
-	Co_Applicants_created_time_millis = List();
-	Guarntors_created_time_millis = List();
-	Co_Applicants = List();
-	Guarantors = List();
-	for each  app in applicants
-	{
-		first_name = app.get("First_Name1");
-		last_name = app.get("Last_Name");
-		middle_name = app.get("Middle_Name");
-		name = "";
-		if(first_name != null)
-		{
-			name = first_name + " ";
-		}
-		if(middle_name != null)
-		{
-			name = name + middle_name + " ";
-		}
-		if(last_name != null)
-		{
-			name = name + last_name;
-		}
-		full_name = ifnull(app.get("Full_Name"),"");
-		if(name.length() > full_name.length())
-		{
-			signer_name = name;
-		}
-		else
-		{
-			signer_name = full_name;
-		}
-		if(app.get("Constitution_Type") != "Sole Proprietor" && app.get("Constitution_Type") != null)
-		{
-			signer_name = app.get("Name_of_the_Key_Person_Authorised_Individual");
-		}
-		details = Map();
-		//Added by Sandhiya on 22-Apr-2025 - CTLZ-35885
-		if(app.get("Applicants_Type").equalsIgnoreCase("Applicant"))
-		{
-			if(post_sanction.get("Where_do_you_want_to_e_sign_the_loan_agreement") == "Send link to SMS")
+			if(app_no.get("CSEL_Top_up") == "Yes" && app_no.get("Agreement_No") != null)
 			{
-				details.put("identifier",phone);
+				Internal_Amount_value = 0;
+				for each  fore_sum_unique in get_verification.get("Fore_Closure_Details")
+				{
+					if(fore_sum_unique.get("Loan_Agreement_No") == app_no.get("Agreement_No"))
+					{
+						Internal_Amount_value = fore_sum_unique.get("Fore_Closure_Amount_With_FC_Charges");
+					}
+				}
+				//list_of_existing_account
+				Existing_Loan_Agreement_no = Existing_Loan_Agreement_no + if(Existing_Loan_Agreement_no.len() > 0,", " + app_no.get("Agreement_No"),app_no.get("Agreement_No"));
+				//list_of_existing_amount
+				Existing_Loan_amount = Existing_Loan_amount + if(Existing_Loan_amount.len() > 0,", " + ifNull(app_no.get("Loan_Amount").toNumber(),0),ifNull(app_no.get("Loan_Amount").toNumber(),0));
+				//appending the payees_list
+				payees_map = Map();
+				payees_map.put("Sr_no",Count);
+				payees_map.put("Payees_Name","Cholamandalam Investment and Finance Company Limited");
+				payees_map.put("Internal_Account_no",app_no.get("Agreement_No"));
+				payees_map.put("Internal_IFSC","-");
+				payees_map.put("Internal_Amount","Rs. " + Internal_Amount_value + "/-");
+				old_agreement_no = old_agreement_no + app_no.get("Agreement_No");
+				payees_list.add(payees_map);
+				Count = Count + 1;
+			}
+		}
+		//comma seperated logic;
+		formatted_Existing_Loan_no = if(Existing_Loan_Agreement_no.contains(","),Existing_Loan_Agreement_no.toList(",").reverse().replaceFirst(","," dna ").toList().reverse(),Existing_Loan_Agreement_no);
+		formatted_Existing_Loan_amount = if(Existing_Loan_amount.contains(","),Existing_Loan_amount.toList(",").reverse().replaceFirst(","," dna ").toList().reverse(),Existing_Loan_amount);
+		E_SIGN_PAYLOAD.put("Existing_Loan_Agreement_no",formatted_Existing_Loan_no);
+		E_SIGN_PAYLOAD.put("Existing_Loan_Amount",formatted_Existing_Loan_amount);
+		//Existing LMS API has to be called and need to be added in the above list
+		queryMap = {"select_query":"select Response from Logger where (Application_Number=" + get_loan_application.get("Loan_Application_No") + "and Applicant_PAN=" + get_loan_application.get("Entity_PAN") + ") and (Name='POS Waiver') order by Created_Time desc limit 0,1"};
+		response = invokeurl
+		[
+			url :"https://www.zohoapis.in/crm/v8/coql"
+			type :POST
+			parameters:queryMap.toString()
+			connection:"zohocrmall"
+		];
+		// 		info response;
+		Old_aggrement_values = response.get("data").get(0).get("Response").get("data").get("execution_path").get(0).get("response").get("response_body").toJSONList();
+		existing_CO_app_pan = List();
+		for each  elem in Old_aggrement_values
+		{
+			for each  agg_val in old_agreement_no.tolist()
+			{
+				if(elem.getJSON("AGREEMENTNO") == agg_val && ifNull(elem.getJSON("COAPPLICANT_PAN_NO"),"").len() == 10)
+				{
+					existing_CO_app_pan.add(elem.getJSON("COAPPLICANT_PAN_NO"));
+				}
+				if(elem.getJSON("AGREEMENTNO") == agg_val && ifNull(elem.getJSON("GUARANTOR_PAN_NO"),"").len() == 10)
+				{
+					existing_CO_app_pan.add(elem.getJSON("GUARANTOR_PAN_NO"));
+				}
+			}
+		}
+		full_name = "";
+		count = 1;
+		combined_applicants = "";
+		co_app_flag = false;
+		current_CO_app_pan = list();
+		co_app_count = 1;
+		for each  applicant_data in Applicant_data
+		{
+			if(applicant_data.get("Applicants_Type") == "Co-applicant")
+			{
+				E_SIGN_PAYLOAD.put("co_applicant" + co_app_count + "_name",applicant_data.get("Applicant_Name"));
+				current_CO_app_pan.add(applicant_data.get("Co_App_PAN_No"));
+				E_SIGN_PAYLOAD.put("insurer" + (count + 1) + "_type","Co-Borrower-" + count);
+				combined_applicants = combined_applicants + applicant_data.get("Applicant_Name") + if(count == Applicant_data.size() - 1,"",", ");
+				count = count + 1;
+				co_app_count = co_app_count + 1;
+				co_app_flag = true;
+			}
+			else if(applicant_data.get("Applicants_Type") == "Applicant")
+			{
+				full_name = ifnull(applicant_data.get("Full_Name"),"");
+				full_name = if(applicant_data.get("Constitution_Type") == "Sole Proprietor" && applicant_data.get("Applicant_Sub_Loan_Type") == "BL Non Individual",applicant_data.get("Entity_Name"),full_name);
 			}
 			else
 			{
-				details.put("identifier",app_email);
+				current_CO_app_pan.add(applicant_data.get("Guarantor_PAN_No"));
+				combined_applicants = combined_applicants + applicant_data.get("Applicant_Name") + if(count == Applicant_data.size() - 1,"",", ");
+				count = count + 1;
+				co_app_flag = true;
 			}
-			details.put("name",signer_name);
-			details.put("signer_tag","Signer 1");
-			details.put("sign_type","aadhaar");
-			details.put("reason","");
-			signers.add(details);
 		}
-		app_coordinates = sign_coordinates_data.get("0");
-		//Start -Repayment page extention for Applicant 
-		for each  cur_page in pages
+		// 		info existing_CO_app_pan + " " + current_CO_app_pan;
+		//need to add the co applicant logic
+		dynamic_borrower_co_borrower = if(current_CO_app_pan.sort() != existing_CO_app_pan.sort() && co_app_flag,true,false);
+		// 		info dynamic_borrower_co_borrower;
+		// 		dynamic_borrower_co_borrower = if(true,true,false);
+		combined_applicants = if(combined_applicants.contains(","),combined_applicants.toList(",").reverse().replaceFirst(","," dna ").toList().reverse(),combined_applicants);
+		applicant_dynamic_content = if(dynamic_borrower_co_borrower,combined_applicants,"");
+		E_SIGN_PAYLOAD.put("dynamic_borrower_co_borrower",dynamic_borrower_co_borrower);
+		E_SIGN_PAYLOAD.put("combined_applicant",combined_applicants);
+		E_SIGN_PAYLOAD.put("Sanctioned_Date",if(get_post_sanction.get(0).get("KFS_Completed_DT"),get_post_sanction.get(0).get("KFS_Completed_DT").todate(),zoho.currentdate));
+		E_SIGN_PAYLOAD.put("E_Sign_Date",zoho.currentdate);
+		E_SIGN_PAYLOAD.put("Sanctioned_Loan_Amount",get_loan_application.get("Sanctioned_Loan_Amount"));
+		E_SIGN_PAYLOAD.put("Disbursing_bank_account_No",get_post_sanction.get(0).get("Bank_Name") + "(" + get_post_sanction.get(0).get("Change_bank_account_number").get("name") + ")");
+		BPI_Charges_CALCULATION = standalone.CSEL_BT_TRANSFER_CALCULATION(loan_application_id);
+		E_SIGN_PAYLOAD.put("Total_external_Amount",foreclosure_sum);
+		//exess_amount for payee
+		excess_amount_map = Map();
+		excess_amount_map.put("Sr_no",Count);
+		excess_amount_map.put("Payees_Name",E_SIGN_PAYLOAD.get("entity_or_applicant_name"));
+		excess_amount_map.put("Internal_Account_no","A/C No." + get_post_sanction.get(0).get("Change_bank_account_number").get("name"));
+		excess_amount_map.put("Internal_IFSC",get_post_sanction.get(0).get("Bank_Name") + " & " + get_post_sanction.get(0).get("IFSC_Code"));
+		excess_amount_map.put("Internal_Amount","-");
+		payees_list.add(excess_amount_map);
+		E_SIGN_PAYLOAD.put("payees",payees_list);
+		page_settings = Map();
+		productFlag = if(get_loan_application.get("Loan_Product_Type").equalsIgnoreCase("Business Loan"),true,false);
+		Sub_Loan_Type = ifnull(get_loan_application.get("Sub_Loan_Type"),"");
+		forFlag = if(Sub_Loan_Type.equalsIgnoreCase("BL SENP Individual") && get_loan_application.get("Constitution_Type").equalsIgnoreCase("Sole Proprietor"),false,true);
+		page_settings.put("show_footer",productFlag && forFlag);
+		E_SIGN_PAYLOAD.put("page-settings",page_settings);
+		E_SIGN_PAYLOAD.put("For_Applicant_Value",full_name);
+		info E_SIGN_PAYLOAD;
+	}
+	else if(template_id == "NOC-VF")
+	{
+		//VF - start	
+		query = "select Full_Name,Kyc_Address,Primary_Business_Address,Constitution_Type,Loan_Type,Applicants_Type from Contacts where Account_Name=" + loan_application_id + "order by Applicants_Type asc limit 0, 2";
+		query_map = Map();
+		query_map.put("select_query",query);
+		get_applicants_data = invokeurl
+		[
+			url :"https://www.zohoapis.in/crm/v8/coql"
+			type :POST
+			parameters:query_map.toString()
+			connection:"zohocrmall"
+		];
+		// 		info get_applicants_data;
+		E_SIGN_PAYLOAD = Map();
+		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
+		E_SIGN_PAYLOAD.put("date",zoho.currentdate);
+		E_SIGN_PAYLOAD.put("place",get_loan_application.get("City"));
+		count = 1;
+		agreement_no = List();
+		list_count = 0;
+		for each  applicant_val in get_applicants_data.get("data")
 		{
-			info cur_page;
-			app_coordinates.put((start_page + cur_page).toString(),sign_coordinates_id.get("Values_List").get("0"));
-			if(cur_page + 1 == repayment_pages)
+			address_api = if(applicant_val.get("Kyc_Address") != null,"Kyc_Address","Primary_Business_Address");
+			if(applicant_val.get("Applicants_Type") == "Applicant")
 			{
-				break;
+				E_SIGN_PAYLOAD.put("name_of_borrower",applicant_val.get("Full_Name"));
+				E_SIGN_PAYLOAD.put("address_of_borrower",applicant_val.get(address_api));
 			}
+			else if(applicant_val.get("Applicants_Type") == "Co-applicant")
+			{
+				E_SIGN_PAYLOAD.put("name_of_coborrower" + count,applicant_val.get("Full_Name"));
+				E_SIGN_PAYLOAD.put("address_of_coborrower" + count,applicant_val.get(address_api));
+				count = count + 1;
+			}
+			list_count = list_count + 1;
 		}
-		info app_coordinates;
-		//CTLZ-40968 - Enhancement | OPS requirement - ZOHO LOS ( Reduction of Paper / Print out usage ) -- Updated muthuraj
-		Coordinates_payload = Map();
-		Coordinates_payload.put("action","Coordinates");
-		Coordinates_payload.put("document_size",app_coordinates.size());
-		Coordinates_payload.put("Coordinate_number",0);
-		info Coordinates_payload;
-		info app_coordinates;
-		// 		if(post_sanction.get("Chola_MS_Sum_Assured_Credit") > 0 || post_sanction.get("Sum_Assured_Credit") > 0)
-		// 		{
-		GEMERATE_CO_ORDINATES_responce = standalone.CSEL_MERGE_CO_ORDINATES_E_SIGN(loan_id,Coordinates_payload);
-		info GEMERATE_CO_ORDINATES_responce;
-		app_coordinates.put(GEMERATE_CO_ORDINATES_responce.toMap());
-		// 		}
-		info app_coordinates;
-		//CTLZ-40968 - Enhancement | OPS requirement - ZOHO LOS ( Reduction of Paper / Print out usage ) -- Updated muthuraj
-		if(post_sanction.get("Where_do_you_want_to_e_sign_the_loan_agreement") == "Send link to SMS")
+		// 		info list_count;
+		E_SIGN_PAYLOAD.put("application_no",get_loan_application.get("Loan_Application_No"));
+		pan_val = get_loan_application.get("Entity_PAN");
+		//alert need to remove
+		// 		pan_val = "EMCPK0939N";
+		try 
 		{
-			sign_coordinates.put(phone,app_coordinates);
+			Vehicle_no = zoho.crm.searchRecords("VF_Surrogate_Masters","(Pan_No:equals:" + pan_val + ")");
+			VF_agreement_no = Vehicle_no.get(0).get("Name");
+			Vehicle_no = Vehicle_no.get(0).get("Vehicle_No");
+		}
+		catch (e)
+		{
+			Vehicle_no = "XXXXXXXX";
+			VF_agreement_no = "XXXXXXXX";
+			// 			info e;
+		}
+		//regis_no_data.get("data").get(0).get("REGD_NO")
+		E_SIGN_PAYLOAD.put("agreement_no",ifNull(VF_agreement_no,"XXXXXXXX"));
+		E_SIGN_PAYLOAD.put("identity_no",ifNull(Vehicle_no,"XXXXXXXX"));
+		// 			info  E_SIGN_PAYLOAD;
+		//VF - end
+	}
+	else if(template_id == "BT-Agreement")
+	{
+		//BT -Start
+		E_SIGN_PAYLOAD = Map();
+		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
+		E_SIGN_PAYLOAD.put("created_date",zoho.currentdate);
+		E_SIGN_PAYLOAD.put("loan_application_no",get_loan_application.get("Loan_Application_No"));
+		E_SIGN_PAYLOAD.put("sanctioned_loan_amount",get_loan_application.get("Sanctioned_Loan_Amount"));
+		E_SIGN_PAYLOAD.put("applicant_name",get_loan_application.get("Name1"));
+		E_SIGN_PAYLOAD.put("designation","CTO");
+		E_SIGN_PAYLOAD.put("insurer1_type","Borrower");
+		get_recomendation = zoho.crm.searchRecords("Overall_Eligibility","Loan_Application:equals:" + loan_application_id + "");
+		Applicant_data = zoho.crm.getRelatedRecords("Contacts","Accounts",loan_application_id);
+		get_recomendation_details = zoho.crm.getRecordById("Overall_Eligibility",get_recomendation.get(0).get("id"));
+		BT_Transfer = List();
+		BT_transfer_final_calc = Map();
+		BT_group_applicant = List();
+		BT_group_applicant_obj = Map();
+		BT_group_applicant_obj.put("text",get_loan_application.get("Name1") + " ( " + "''" + "Borrower" + "''" + " )");
+		BT_group_applicant_obj.put("style","b");
+		BT_group_applicant.add(BT_group_applicant_obj);
+		// Add separator depending on applicant list size
+		BT_group_applicant_obj = Map();
+		if(Applicant_data.size() > 0)
+		{
+			BT_group_applicant_obj.put("text","and");
 		}
 		else
 		{
-			sign_coordinates.put(app_email,app_coordinates);
+			BT_group_applicant_obj.put("text",",");
 		}
-		//sign_coordinates.put(app_email,app_coordinates);
-		//end- Repayment page extention for Applicant
-		name = full_name;
-		if(app.get("Constitution_Type") == "Sole Proprietor")
+		BT_group_applicant_obj.put("style","p");
+		BT_group_applicant.add(BT_group_applicant_obj);
+		//calling the BT transfer calculation function for remaining amount to be given to the end user
+		try 
 		{
-			// 			Sandhya CTLZ-30290 - Indv & Non Ind - Code Start 
-			// 			name = app.get("Entity_Name");
-			if(app.get("Applicant_Sub_Loan_Type") == "BL Non Individual")
-			{
-				name = app.get("Entity_Name");
-			}
-			// 			Sandhya CTLZ-30290 - Indv & Non Ind - Code End
+			BT_USER_CALCULATION = standalone.CSEL_BT_TRANSFER_CALCULATION(loan_application_id);
+			// 			info BT_USER_CALCULATION;
+			disbursalPaymentDetails = BT_USER_CALCULATION.get("disbursalPaymentDetails");
+			BT_transfer_final_calc.put("s_no",1);
+			BT_transfer_final_calc.put("bank",get_loan_application.get("Name1"));
+			BT_transfer_final_calc.put("account_no",disbursalPaymentDetails.get(0).get("accountNumber"));
+			BT_transfer_final_calc.put("bank_name_with_ifsc",disbursalPaymentDetails.get(0).get("bank_name") + ", " + disbursalPaymentDetails.get(0).get("bankIdentificationCode"));
+			BT_transfer_final_calc.put("amount",null);
+			BT_Transfer.add(BT_transfer_final_calc);
 		}
-		if(app.get("Applicants_Type").equalsIgnoreCase("Applicant"))
+		catch (err)
 		{
-			esign_template.put("name_of_borrower",name);
-			if(!isNull(app.get("Address")))
-			{
-				address = app.get("Address");
-				if(!isNull(app.get("BA_State")) && !address.containsIgnoreCase(app.get("BA_State")))
-				{
-					address = address + ", " + app.get("BA_State");
-				}
-				if(!isNull(app.get("BA_Pincode")) && !address.containsIgnoreCase(app.get("BA_Pincode").get("name")))
-				{
-					address = address + "-" + app.get("BA_Pincode").get("name");
-				}
-			}
-			else
-			{
-				address = app.get("Communication_Address");
-			}
-			esign_template.put("preferredLang",post_sanction.get("KFS_Preferred_Language"));
-			//Added by Sandhiya for Language
-			esign_template.put("address_of_borrower",ifnull(address,""));
-			esign_template.put("address_of_borrower",ifnull(address,""));
-			esign_template.put("borrower_occu_place",ifnull(app.get("Communication_City"),""));
-			if(isNull(esign_template.get("borrower_occu_place")))
-			{
-				if(!isNull(loan.get("Pincode1")))
-				{
-					pin = zoho.crm.getRecordById("Branch_Master",loan.get("Pincode1").get("id"));
-					esign_template.put("borrower_occu_place",ifnull(pin.get("District_Name"),""));
-				}
-			}
-			borrower_status = "Individual";
-			if(!isNull(app.get("Constitution_Type")))
-			{
-				if(app.get("Constitution_Type") == "Sole Proprietor")
-				{
-					borrower_status = "Sole Proprietor";
-				}
-				else if(app.get("Constitution_Type") == "Partnership")
-				{
-					borrower_status = "Partnership";
-				}
-				else if(company_list.contains(app.get("Constitution_Type")))
-				{
-					borrower_status = "Company";
-				}
-			}
-			esign_template.put("borrower_status",borrower_status);
-			if(ifnull(app.get("Father_Spouse"),"").equalsIgnoreCase("Father"))
-			{
-				father = app.get("Father_s_First_Name");
-				if(!isNull(app.get("Father_s_Last_Name")))
-				{
-					father = father + " " + app.get("Father_s_Last_Name");
-				}
-				esign_template.put("fatherOrSpouse_name",father);
-			}
-			else
-			{
-				spouse = app.get("Spouse_First_Name");
-				if(!isNull(app.get("Spouse_Last_Name")))
-				{
-					spouse = spouse + " " + app.get("Spouse_Last_Name");
-				}
-				esign_template.put("fatherOrSpouse_name",spouse);
-			}
+			// 			info err;
 		}
-		else if(app.get("Applicants_Type").equalsIgnoreCase("Guarantor"))
+		external_count = 2;
+		loan_sanctioned_bank = "";
+		actual_bank_count = 1;
+		External_total_amount = 0;
+		for each  bt_subfom in get_recomendation_details.get("Balance_Transfers")
 		{
-			Guarantors.add(app);
-			created_time = app.get("Created_Time");
-			created_time_converted = toDateTime(created_time,"yyyy-MM-dd'T'HH:mm:ss+05:30");
-			created_time_converted = created_time_converted + "";
-			Guarntors_created_time_millis.add(created_time_converted.unixEpoch("Asia/Calcutta"));
+			BT_Transfer_Child = Map();
+			BT_Transfer_Child.put("s_no",external_count);
+			BT_Transfer_Child.put("bank",bt_subfom.get("Financier_Name"));
+			BT_Transfer_Child.put("account_no",bt_subfom.get("Disbursement_favoring_to"));
+			BT_Transfer_Child.put("bank_name_with_ifsc",bt_subfom.get("Financier_Name") + ", " + bt_subfom.get("Disbursement_favoring_to"));
+			BT_Transfer_Child.put("amount",bt_subfom.get("Total_Outstanding_Balance_in_Rs"));
+			BT_Transfer.add(BT_Transfer_Child);
+			actual_bank_count = actual_bank_count + 1;
+			loan_sanctioned_bank = loan_sanctioned_bank + bt_subfom.get("Financier_Name") + if(actual_bank_count == get_recomendation_details.get("Balance_Transfers").size() + 1,"",", ");
+			external_count = external_count + 1;
+			External_total_amount = External_total_amount + bt_subfom.get("Total_Outstanding_Balance_in_Rs");
 		}
-		else if(app.get("Applicants_Type").equalsIgnoreCase("Co-applicant"))
+		E_SIGN_PAYLOAD.put("loan_sanctioned_bank",loan_sanctioned_bank);
+		count = 1;
+		// 		combined_applicants = get_loan_application.get("Name1") + if(count == Applicant_data.size(),"",", ");
+		// 		if
+		full_name = "";
+		for each  applicant_data in Applicant_data
 		{
-			Co_Applicants.add(app);
-			created_time = app.get("Created_Time");
-			created_time_converted = toDateTime(created_time,"yyyy-MM-dd'T'HH:mm:ss+05:30");
-			created_time_converted = created_time_converted + "";
-			Co_Applicants_created_time_millis.add(created_time_converted.unixEpoch("Asia/Calcutta"));
-		}
-	}
-	coapp_count = 1;
-	co_app_signer_tag_count = 2;
-	if(loan_type.equalsIgnoreCase("Business Loan") && !ifnull(constitution,"").equalsIgnoreCase("Sole Proprietor"))
-	{
-		for each  co_app_createdTime in Co_Applicants_created_time_millis
-		{
-			if(coapp_count > 5)
+			if(applicant_data.get("Applicants_Type") == "Co-applicant")
 			{
-				break;
-			}
-			for each  app in Co_Applicants
-			{
-				created_time = app.get("Created_Time");
-				created_time_converted = toDateTime(created_time,"yyyy-MM-dd'T'HH:mm:ss+05:30");
-				created_time_converted = created_time_converted + "";
-				if(co_app_createdTime == created_time_converted.unixEpoch("Asia/Calcutta"))
+				E_SIGN_PAYLOAD.put("co_applicant" + count + "_name",applicant_data.get("Applicant_Name"));
+				E_SIGN_PAYLOAD.put("insurer" + (count + 1) + "_type","Co-Borrower-" + count);
+				BT_group_applicant_obj = Map();
+				if(count == Applicant_data.size())
 				{
-					first_name = app.get("First_Name1");
-					last_name = app.get("Last_Name");
-					middle_name = app.get("Middle_Name");
-					name = "";
-					if(first_name != null)
-					{
-						name = first_name + " ";
-					}
-					if(middle_name != null)
-					{
-						name = name + middle_name + " ";
-					}
-					if(last_name != null)
-					{
-						name = name + last_name;
-					}
-					full_name = ifnull(app.get("Full_Name"),"");
-					if(name.length() > full_name.length())
-					{
-						signer_name = name;
-					}
-					else
-					{
-						signer_name = full_name;
-					}
-					if(app.get("Co_Applicant_Constitution_Type") != "Sole Proprietor" && app.get("Co_Applicant_Constitution_Type") != null)
-					{
-						signer_name = app.get("Name_of_the_KeyPerson_Authorised_Individual");
-					}
-					name = full_name;
-					details = Map();
-					details.put("name",signer_name);
-					//Added by Sandhiya on 22-Apr-2025 - CTLZ-35885
-					if(post_sanction.get("Where_do_you_want_to_e_sign_the_loan_agreement") == "Send link to SMS")
-					{
-						details.put("identifier",app.get("Mobile_No"));
-					}
-					else
-					{
-						details.put("identifier",app.get("Personal_Email_ID"));
-					}
-					details.put("signer_tag","Signer " + co_app_signer_tag_count);
-					details.put("reason","");
-					coapp_coordinates = sign_coordinates_data.get("" + coapp_count);
-					// Start - Repayment page extention for CoApplicant
-					for each  cur_page in pages
-					{
-						coapp_coordinates.put((start_page + cur_page).toString(),sign_coordinates_id.get("Values_List").get("" + coapp_count));
-						if(cur_page + 1 == repayment_pages)
-						{
-							break;
-						}
-					}
-					//CTLZ-40968 - Enhancement | OPS requirement - ZOHO LOS ( Reduction of Paper / Print out usage ) -- Updated muthuraj
-					Coordinates_payload = Map();
-					Coordinates_payload.put("action","Coordinates");
-					Coordinates_payload.put("document_size",coapp_coordinates.size());
-					Coordinates_payload.put("Coordinate_number",coapp_count);
-					info Coordinates_payload;
-					// 					if(post_sanction.get("Chola_MS_Sum_Assured_Credit") > 0 || post_sanction.get("Sum_Assured_Credit") > 0)
-					// 					{
-					GEMERATE_CO_ORDINATES_responce = standalone.CSEL_MERGE_CO_ORDINATES_E_SIGN(loan_id,Coordinates_payload);
-					coapp_coordinates.put(GEMERATE_CO_ORDINATES_responce.tomap());
-					// 					}
-					//CTLZ-40968 - Enhancement | OPS requirement - ZOHO LOS ( Reduction of Paper / Print out usage ) -- Updated muthuraj
-					if(post_sanction.get("Where_do_you_want_to_e_sign_the_loan_agreement") == "Send link to SMS")
-					{
-						sign_coordinates.put(app.get("Mobile_No"),coapp_coordinates);
-					}
-					else
-					{
-						sign_coordinates.put(app.get("Personal_Email_ID"),coapp_coordinates);
-					}
-					//sign_coordinates.put(app.get("Personal_Email_ID"),coapp_coordinates);
-					// End - Repayment page extention for CoApplicant
-					co_app_signer_tag_count = co_app_signer_tag_count + 1;
-					coborrower_status = "Individual";
-					if(!isNull(app.get("Co_Applicant_Constitution_Type")))
-					{
-						if(app.get("Co_Applicant_Constitution_Type") == "Sole Proprietor")
-						{
-							coborrower_status = "Sole Proprietor";
-							if(app.get("Co_Applicant_Constitution_Type") == "BL Non Individual")
-							{
-								name = app.get("Co_Applicant_Entity_Name");
-							}
-						}
-						else if(app.get("Co_Applicant_Constitution_Type") == "Partnership")
-						{
-							coborrower_status = "Partnership";
-						}
-						else if(company_list.contains(app.get("Co_Applicant_Constitution_Type")))
-						{
-							coborrower_status = "Company";
-						}
-					}
-					esign_template.put("coborrower_status_" + coapp_count,coborrower_status);
-					esign_template.put("coborrower_email_" + coapp_count,app.get("Personal_Email_ID"));
-					esign_template.put("coborrower_mobile_" + coapp_count,app.get("Mobile_No").subString(3));
-					esign_template.put("coborrower_occu_place_" + coapp_count,ifnull(app.get("Communication_City"),""));
-					if(isNull(esign_template.get("coborrower_occu_place_" + coapp_count)))
-					{
-						if(!isNull(loan.get("Pincode1")))
-						{
-							pin = zoho.crm.getRecordById("Branch_Master",loan.get("Pincode1").get("id"));
-							esign_template.put("coborrower_occu_place_" + coapp_count,ifnull(pin.get("District_Name"),""));
-						}
-					}
-					if(!isNull(app.get("Address")))
-					{
-						address = app.get("Address");
-						if(!isNull(app.get("BA_State")) && !address.containsIgnoreCase(app.get("BA_State")))
-						{
-							address = address + ", " + app.get("BA_State");
-						}
-						if(!isNull(app.get("BA_Pincode")) && !address.containsIgnoreCase(app.get("BA_Pincode").get("name")))
-						{
-							address = address + "-" + app.get("BA_Pincode").get("name");
-						}
-					}
-					else
-					{
-						address = app.get("Communication_Address");
-					}
-					esign_template.put("address_of_coborrower" + coapp_count,ifnull(address,""));
-					esign_template.put("name_of_coborrower" + coapp_count,name);
-					signers.add(details);
-					coapp_count = coapp_count + 1;
-				}
-			}
-		}
-	}
-	else
-	{
-		for each  co_app_createdTime in Co_Applicants_created_time_millis
-		{
-			if(coapp_count > 2)
-			{
-				break;
-			}
-			for each  app in Co_Applicants
-			{
-				created_time = app.get("Created_Time");
-				created_time_converted = toDateTime(created_time,"yyyy-MM-dd'T'HH:mm:ss+05:30");
-				created_time_converted = created_time_converted + "";
-				if(co_app_createdTime == created_time_converted.unixEpoch("Asia/Calcutta"))
-				{
-					first_name = app.get("First_Name1");
-					last_name = app.get("Last_Name");
-					middle_name = app.get("Middle_Name");
-					name = "";
-					if(first_name != null)
-					{
-						name = first_name + " ";
-					}
-					if(middle_name != null)
-					{
-						name = name + middle_name + " ";
-					}
-					if(last_name != null)
-					{
-						name = name + last_name;
-					}
-					full_name = ifnull(app.get("Full_Name"),"");
-					if(name.length() > full_name.length())
-					{
-						signer_name = name;
-					}
-					else
-					{
-						signer_name = full_name;
-					}
-					if(app.get("Co_Applicant_Constitution_Type") != "Sole Proprietor" && app.get("Co_Applicant_Constitution_Type") != null)
-					{
-						signer_name = app.get("Name_of_the_KeyPerson_Authorised_Individual");
-					}
-					name = full_name;
-					details = Map();
-					//Added by Sandhiya on 22-Apr-2025 - CTLZ-35885
-					if(post_sanction.get("Where_do_you_want_to_e_sign_the_loan_agreement") == "Send link to SMS")
-					{
-						details.put("identifier",app.get("Mobile_No"));
-					}
-					else
-					{
-						details.put("identifier",app.get("Personal_Email_ID"));
-					}
-					details.put("name",signer_name);
-					details.put("signer_tag","Signer " + co_app_signer_tag_count);
-					details.put("reason","");
-					coapp_coordinates = sign_coordinates_data.get("" + coapp_count);
-					// Start - Repayment page extention for CoApplicant
-					for each  cur_page in pages
-					{
-						coapp_coordinates.put((start_page + cur_page).toString(),sign_coordinates_id.get("Values_List").get("" + coapp_count));
-						if(cur_page + 1 == repayment_pages)
-						{
-							break;
-						}
-					}
-					//CTLZ-40968 - Enhancement | OPS requirement - ZOHO LOS ( Reduction of Paper / Print out usage ) -- Updated muthuraj
-					Coordinates_payload = Map();
-					Coordinates_payload.put("action","Coordinates");
-					Coordinates_payload.put("document_size",coapp_coordinates.size());
-					Coordinates_payload.put("Coordinate_number",coapp_count);
-					info Coordinates_payload;
-					// 					if(post_sanction.get("Chola_MS_Sum_Assured_Credit") > 0 || post_sanction.get("Sum_Assured_Credit") > 0)
-					// 					{
-					GEMERATE_CO_ORDINATES_responce = standalone.CSEL_MERGE_CO_ORDINATES_E_SIGN(loan_id,Coordinates_payload);
-					coapp_coordinates.put(GEMERATE_CO_ORDINATES_responce.tomap());
-					// 					}
-					//CTLZ-40968 - Enhancement | OPS requirement - ZOHO LOS ( Reduction of Paper / Print out usage ) -- Updated muthuraj
-					if(post_sanction.get("Where_do_you_want_to_e_sign_the_loan_agreement") == "Send link to SMS")
-					{
-						sign_coordinates.put(app.get("Mobile_No"),coapp_coordinates);
-					}
-					else
-					{
-						sign_coordinates.put(app.get("Personal_Email_ID"),coapp_coordinates);
-					}
-					//sign_coordinates.put(app.get("Personal_Email_ID"),coapp_coordinates);
-					// end - Repayment page extention for CoApplicant
-					co_app_signer_tag_count = co_app_signer_tag_count + 1;
-					coborrower_status = "Individual";
-					if(!isNull(app.get("Co_Applicant_Constitution_Type")))
-					{
-						if(app.get("Co_Applicant_Constitution_Type") == "Sole Proprietor")
-						{
-							coborrower_status = "Sole Proprietor";
-							if(app.get("Co_Applicant_Constitution_Type") == "BL Non Individual")
-							{
-								name = app.get("Co_Applicant_Entity_Name");
-							}
-						}
-						else if(app.get("Co_Applicant_Constitution_Type") == "Partnership")
-						{
-							coborrower_status = "Partnership";
-						}
-						else if(company_list.contains(app.get("Co_Applicant_Constitution_Type")))
-						{
-							coborrower_status = "Company";
-						}
-					}
-					esign_template.put("coborrower_status_" + coapp_count,coborrower_status);
-					esign_template.put("coborrower_email_" + coapp_count,app.get("Personal_Email_ID"));
-					esign_template.put("coborrower_mobile_" + coapp_count,app.get("Mobile_No").subString(3));
-					esign_template.put("coborrower_occu_place_" + coapp_count,ifnull(app.get("Communication_City"),""));
-					if(isNull(esign_template.get("coborrower_occu_place_" + coapp_count)))
-					{
-						if(!isNull(loan.get("Pincode1")))
-						{
-							pin = zoho.crm.getRecordById("Branch_Master",loan.get("Pincode1").get("id"));
-							esign_template.put("coborrower_occu_place_" + coapp_count,ifnull(pin.get("District_Name"),""));
-						}
-					}
-					if(!isNull(app.get("Address")))
-					{
-						address = app.get("Address");
-						if(!isNull(app.get("BA_State")) && !address.containsIgnoreCase(app.get("BA_State")))
-						{
-							address = address + ", " + app.get("BA_State");
-						}
-						if(!isNull(app.get("BA_Pincode")) && !address.containsIgnoreCase(app.get("BA_Pincode").get("name")))
-						{
-							address = address + "-" + app.get("BA_Pincode").get("name");
-						}
-					}
-					else
-					{
-						address = app.get("Communication_Address");
-					}
-					esign_template.put("address_of_coborrower" + coapp_count,ifnull(address,""));
-					esign_template.put("name_of_coborrower" + coapp_count,name);
-					signers.add(details);
-					coapp_count = coapp_count + 1;
-				}
-			}
-		}
-	}
-	Guarantor_count = 1;
-	//Added by Alan on 01-Sep-2025
-	if(app.get("Constitution_Type") != "Sole Proprietor" && app.get("Constitution_Type") != null)
-	{
-		Guar_Signer_Tag = "8";
-	}
-	else
-	{
-		Guar_Signer_Tag = "4";
-	}
-	for each  Guarntor_created_time in Guarntors_created_time_millis
-	{
-		if(Guarantor_count > 1)
-		{
-			break;
-		}
-		for each  app in Guarantors
-		{
-			created_time = app.get("Created_Time");
-			created_time_converted = toDateTime(created_time,"yyyy-MM-dd'T'HH:mm:ss+05:30");
-			created_time_converted = created_time_converted + "";
-			if(Guarntor_created_time == created_time_converted.unixEpoch("Asia/Calcutta"))
-			{
-				first_name = app.get("First_Name1");
-				last_name = app.get("Last_Name");
-				middle_name = app.get("Middle_Name");
-				name = "";
-				if(first_name != null)
-				{
-					name = first_name + " ";
-				}
-				if(middle_name != null)
-				{
-					name = name + middle_name + " ";
-				}
-				if(last_name != null)
-				{
-					name = name + last_name;
-				}
-				full_name = ifnull(app.get("Full_Name"),"");
-				if(name.length() > full_name.length())
-				{
-					signer_name = name;
+					BT_group_applicant_obj.put("text"," ");
+					BT_group_applicant_obj.put("style","p");
 				}
 				else
 				{
-					signer_name = full_name;
+					BT_group_applicant_obj.put("text",applicant_data.get("Applicant_Name") + " ( " + "''" + "Co-Borrower-" + count + "''" + " )");
+					BT_group_applicant_obj.put("style","b");
 				}
-				if(app.get("Co_Applicant_Constitution_Type") != "Sole Proprietor" && app.get("Co_Applicant_Constitution_Type") != null)
-				{
-					signer_name = app.get("Name_of_the_KeyPerson_Authorised_Individual");
-				}
-				name = full_name;
-				if(app.get("Guarantor_Constitution_Type") == "Sole Proprietor")
-				{
-					name = app.get("Guarantor_Entity_Name");
-				}
-				details = Map();
-				details.put("name",signer_name);
-				//Added by Sandhiya on 22-Apr-2025 - CTLZ-35885
-				if(post_sanction.get("Where_do_you_want_to_e_sign_the_loan_agreement") == "Send link to SMS")
-				{
-					details.put("identifier",app.get("Mobile_No"));
-				}
-				else
-				{
-					details.put("identifier",app.get("Personal_Email_ID"));
-				}
-				details.put("reason","");
-				// 				if(loan_type.equalsIgnoreCase("Business Loan") && !ifnull(constitution,"").equalsIgnoreCase("Sole Proprietor"))
-				// 				{
-				// 					details.put("signer_tag","Signer 7");
-				// 					guar_coordinates = sign_coordinates_data.get("6");
-				// 					rs_coordinates = sign_coordinates_id.get("Values_List").get("6");
-				// 				}
-				// 				else
-				// 				{
-				// 					details.put("signer_tag","Signer 4");
-				// 					guar_coordinates = sign_coordinates_data.get("3");
-				// 					rs_coordinates = sign_coordinates_id.get("Values_List").get("3");
-				// 				}
-				details.put("signer_tag","Signer " + Guar_Signer_Tag);
-				//Changes by Alan 01-Sep-2025 Start
-				if(Guar_Signer_Tag == "4")
-				{
-					guar_coordinates = sign_coordinates_data.get("3");
-				}
-				else
-				{
-					guar_coordinates = sign_coordinates_data.get("7");
-				}
-				//Changes by Alan 01-Sep-2025 End
-				// Start - Repayment page extention for Guarantor
-				for each  cur_page in pages
-				{
-					//Changes by Alan 01-Sep-2025 start
-					if(Guar_Signer_Tag == "4")
-					{
-						guar_coordinates.put((start_page + cur_page).toString(),sign_coordinates_id.get("Values_List").get("3"));
-					}
-					else
-					{
-						guar_coordinates.put((start_page + cur_page).toString(),sign_coordinates_id.get("Values_List").get("7"));
-					}
-					//Changes by Alan 01-Sep-2025 End
-					if(cur_page + 1 == repayment_pages)
-					{
-						break;
-					}
-				}
-				//manupulating the co-ordinates with the newly added co-orinates --- Start
-				// 		co_ordinates_val =  insurance_config_mod.get(0).get("Values_List");
-				// 		info co_ordinates_val.size();
-				// 		for each co_iterate in co_ordinates_val.keys()
-				//         {
-				// 			if ( co_iterate == coapp_count ) 
-				//             {
-				// 				appending_list_size_key = guar_coordinates.size() + 1;
-				// 				appending_list_size_value=  co_ordinates_val.get(co_iterate).get("2");
-				// 				guar_coordinates.put(appending_list_size_key,appending_list_size_value);
-				//             }
-				//         }
-				// 		info app_coordinates;
-				// 		//manupulating the co-ordinates with the newly added co-orinates --- End 
-				if(post_sanction.get("Where_do_you_want_to_e_sign_the_loan_agreement") == "Send link to SMS")
-				{
-					sign_coordinates.put(app.get("Mobile_No"),guar_coordinates);
-				}
-				else
-				{
-					sign_coordinates.put(app.get("Personal_Email_ID"),guar_coordinates);
-				}
-				//sign_coordinates.put(app.get("Personal_Email_ID"),guar_coordinates);
-				// End - Repayment page extention for Guarantor
-				guarantor_status = "Individual";
-				if(!isNull(app.get("Guarantor_Constitution_Type")))
-				{
-					if(app.get("Guarantor_Constitution_Type") == "Sole Proprietor")
-					{
-						guarantor_status = "Sole Proprietor";
-						if(app.get("Guarantor_Constitution_Type") == "BL Non Individual")
-						{
-							name = app.get("Guarantor_Entity_Name");
-						}
-					}
-					else if(app.get("Guarantor_Constitution_Type") == "Partnership")
-					{
-						guarantor_status = "Partnership";
-					}
-					else if(company_list.contains(app.get("Guarantor_Constitution_Type")))
-					{
-						guarantor_status = "Company";
-					}
-				}
-				esign_template.put("guarantor_status",guarantor_status);
-				esign_template.put("guarantor_email",app.get("Personal_Email_ID"));
-				esign_template.put("guarantor_mobile",app.get("Mobile_No").subString(3));
-				esign_template.put("guarantor_occu_place",ifnull(app.get("Communication_City"),""));
-				if(isNull(esign_template.get("guarantor_occu_place")))
-				{
-					if(!isNull(loan.get("Pincode1")))
-					{
-						pin = zoho.crm.getRecordById("Branch_Master",loan.get("Pincode1").get("id"));
-						esign_template.put("guarantor_occu_place",ifnull(pin.get("District_Name"),""));
-					}
-				}
-				if(!isNull(app.get("Address")))
-				{
-					address = app.get("Address");
-					if(!isNull(app.get("BA_State")) && !address.containsIgnoreCase(app.get("BA_State")))
-					{
-						address = address + ", " + app.get("BA_State");
-					}
-					if(!isNull(app.get("BA_Pincode")) && !address.containsIgnoreCase(app.get("BA_Pincode").get("name")))
-					{
-						address = address + "-" + app.get("BA_Pincode").get("name");
-					}
-				}
-				else
-				{
-					address = app.get("Communication_Address");
-				}
-				esign_template.put("address_of_guarantor",ifnull(address,""));
-				esign_template.put("name_of_guarantor",name);
-				signers.add(details);
-				Guarantor_count = Guarantor_count + 1;
+				BT_group_applicant.add(BT_group_applicant_obj);
+			}
+			else if(applicant_data.get("Applicants_Type") == "Applicant")
+			{
+				full_name = ifnull(applicant_data.get("Full_Name"),"");
+				full_name = if(applicant_data.get("Constitution_Type") == "Sole Proprietor" && applicant_data.get("Applicant_Sub_Loan_Type") == "BL Non Individual",applicant_data.get("Entity_Name"),full_name);
 			}
 		}
+		E_SIGN_PAYLOAD.put("combined_applicants",combined_applicants);
+		//updated BT letter
+		E_SIGN_PAYLOAD.put("Total_external_Amount",External_total_amount);
+		E_SIGN_PAYLOAD.put("payees",BT_Transfer);
+		page_settings = Map();
+		productFlag = if(get_loan_application.get("Loan_Product_Type").equalsIgnoreCase("Business Loan"),true,false);
+		Sub_Loan_Type = ifnull(get_loan_application.get("Sub_Loan_Type"),"");
+		forFlag = if(Sub_Loan_Type.equalsIgnoreCase("BL SENP Individual") && get_loan_application.get("Constitution_Type").equalsIgnoreCase("Sole Proprietor"),false,true);
+		page_settings.put("show_footer",productFlag && forFlag);
+		E_SIGN_PAYLOAD.put("page-settings",page_settings);
+		E_SIGN_PAYLOAD.put("For_Applicant_Value",full_name);
+		E_SIGN_PAYLOAD.put("BT_group_applicant",BT_group_applicant);
+		info E_SIGN_PAYLOAD;
+		// BT - END
 	}
-	//start
-	/*JIRA ID: CTLZ-30993 [ ESign Fuzzy Match ]
- POC : Swathi
- Description: Fuzzy Match - signature_verification payload construction
- */
-	info "Fuzzy Name Match";
-	for each  app in applicants
+	else if(template_id == "Insurance Template")
 	{
-		email = "";
-		gender = "";
-		aadhar = "";
-		dob = "";
-		// 		info app;
-		if(app.get("Applicants_Type") == "Applicant")
-		{
-			info "applicant";
-			s_mob_no = phone;
-			email = app_email;
-			gender = app.get("Gender");
-			aadhar = app.get("Aadhar_Last_4_Digits");
-			dob = app.get("Date_of_Birth");
-			if(loan_type.equalsIgnoreCase("Business Loan") && app.get("Constitution_Type") != "Sole Proprietor" && app.get("Constitution_Type") != null)
-			{
-				info app;
-				targetPattern = app.get("Name_of_the_Key_Person_Authorised_Individual");
-				info targetPattern;
-				li = targetPattern.toList(" ");
-				info li;
-				info applicants;
-				for each  record in applicants
-				{
-					info record.get("Applicants_Type");
-					match = true;
-					if(record.get("Applicants_Type") == "Co-applicant")
-					{
-						co = record.get("Co_Applicant_Name");
-						info co;
-						for each  keyword in li
-						{
-							if(!ifnull(co,"").toLowerCase().containsIgnorecase(keyword.toLowerCase()))
-							{
-								match = false;
-								break;
-							}
-							info co;
-							info keyword;
-						}
-					}
-					if(match)
-					{
-						gender = record.get("Co_Applicant_Gender");
-						aadhar = record.get("Aadhar_Last_4_Digits");
-						dob = record.get("Co_App_Date_of_Birth");
-					}
-					// 					else{
-					// 						gender = app.get("Gender");
-					// 						aadhar = app.get("Aadhar_Last_4_Digits");
-					// 						dob = app.get("Date_of_Birth");
-					// 					}
-					//info record;
-				}
-			}
-		}
-		else if(app.get("Applicants_Type") == "Co-applicant")
-		{
-			info "co-applicant";
-			s_mob_no = app.get("Mobile_No");
-			email = app.get("Personal_Email_ID");
-			gender = app.get("Co_Applicant_Gender");
-			aadhar = app.get("Last_4_digit_aadhar");
-			dob = app.get("Co_App_Date_of_Birth");
-		}
-		else
-		{
-			info "guranter";
-			s_mob_no = app.get("Mobile_No");
-			email = app.get("Personal_Email_ID");
-			gender = app.get("Guarantor_Gender");
-			aadhar = app.get("Last_4_digit_aadhar");
-			dob = app.get("Guarantor_Date_of_Birth");
-		}
-		// This should include any common conditions to all types
-		conditions_list = list();
-		//     conditions_list.add({
-		//         "applicant Type": app.get("Applicants_Type"),
-		//         "Applicant_Employment_Type": app.get("Applicant_Employment_Type"),
-		//         "Constitution_Type": app.get("Constitution_Type"),
-		//         "Facility_Type": app.get("Facility_Type"),
-		//         "Loan_Type": app.get("Loan_Type")
-		//     });
-		// Dynamically add "aadhaar" condition based on its existence
-		if(aadhar != null && aadhar != "")
-		{
-			conditions_list.add({"field":"aadhaar","match_type":"exact","value":aadhar});
-		}
-		// 		if(gender != null && gender != "")
-		// 		{
-		// 			conditions_list.add({"field":"gender","match_type":"exact","value":gender});
-		// 		}
-		if(dob != null && dob != "")
-		{
-			yob = dob.left(4);
-			conditions_list.add({"field":"yob","match_type":"exact","value":yob});
-		}
-		// Check if conditions_list has any conditions before appending
-		if(conditions_list.size() > 0)
-		{
-			if(post_sanction.get("Where_do_you_want_to_e_sign_the_loan_agreement") == "Send link to SMS")
-			{
-				signers_details.put(s_mob_no,{"abort_on_fail":false,"max_attempt":3,"rules":{{"operation":"AND","conditions":conditions_list}}});
-			}
-			else
-			{
-				signers_details.put(email,{"abort_on_fail":false,"max_attempt":3,"rules":{{"operation":"AND","conditions":conditions_list}}});
-			}
-			// Assign the constructed conditions to rules
-			//signers_details.put(email,{"abort_on_fail":false,"max_attempt":3,"rules":{{"operation":"AND","conditions":conditions_list}}});
-		}
-	}
-	info signers_details;
-	//End
-	stamp_duty = 0;
-	cf_search = zoho.crm.searchRecords("Masters","((Master_for:equals:Charges Fees))");
-	cf_search = cf_search.get(0).get("OPA_key_values").get("label");
-	for each  c in recommendation.get("Charges_and_Fees_Detail")
-	{
-		if(ifnull(c.get("Charge_Name"),"").equalsIgnoreCase(cf_search.get("stamping_charges")))
-		{
-			stamp_duty = stamp_duty + c.get("Sanctioned_Charge_Amount_exclusive_of_GST");
-		}
-		else if(ifnull(c.get("Charge_Name"),"").equalsIgnoreCase(cf_search.get("processing_fees")))
-		{
-			esign_template.put("proc_fee_perc",c.get("Sanctioned_Charge_Rate") + "%");
-			esign_template.put("proc_fee","Rs." + c.get("Sanctioned_Charge_Amount_exclusive_of_GST") + "/-");
-			try 
-			{
-				esign_template.put("PF_String_LoanAmount",c.get("Sanctioned_Charge_Rate") + "% of the loan amount - Rs." + c.get("Sanctioned_Charge_Amount_exclusive_of_GST") + "/-");
-			}
-			catch (e)
-			{
-				emp = Map();
-				emp.put("details",dmp);
-				emp.put("error_message",e.toString());
-				emp.put("action_performed","Esign_Integration > Template value checking.");
-			}
-			esign_template.put("pf_perc",c.get("Sanctioned_Charge_Rate") + "%");
-		}
-		else if(ifnull(c.get("Charge_Name"),"").equalsIgnoreCase(cf_search.get("document_fees")))
-		{
-			esign_template.put("doc_fee","Rs." + c.get("Sanctioned_Charge_Amount_exclusive_of_GST").round(0) + "/-");
-		}
-	}
-	// 	esign_template.put("",loan.get("Loan_Purpose") );
-	// 	Jayadurgaa - CTLZ-58907 start
-	esign_template.put("mandate_bonus_charges","Rs.1500/-");
-	// 	Sivaranjani added for collection_effort_charges - CTLZ-60192
-	// 	CTLZ-64459 Start
-	esign_template.put("collection_effort_charges","Rs.250/- + GST per visit");
-	// 	CTLZ-64459 End
-	// 	Jayadurgaa - CTLZ-58907 end
-	esign_template.put("stamp_duty","Rs." + ifNull(stamp_duty,0) + "/-");
-	esign_template.put("date",curr_date);
-	esign_template.put("email_id",app_email);
-	esign_template.put("purpose_of_loan",purpose);
-	// 	Bajaj - Jayadurgaa start 
-	esign_template.put("LifeInsurance_Amount","Rs." + ifNull(post_sanction.get("Sum_Assured_Credit"),0) + "/-");
-	esign_template.put("LifeInsurance_Premium","Rs." + ifNull(post_sanction.get("Premium_Credit"),0) + "/-");
-	esign_template.put("PersonalAccidentCover_Amount","Rs." + ifNull(post_sanction.get("Chola_MS_Sum_Assured_Credit"),0) + "/-");
-	esign_template.put("PersonalAccidentCover_Premium","Rs." + ifNull(post_sanction.get("Additional_Premium"),0) + "/-");
-	//Insurer Type - Muthu - CTLZ-46376
-	try 
-	{
-		get_config_module = zoho.crm.searchRecords("Configuration_Module","(Name:equals:Insurance Template)");
-		insurer_name_list = get_config_module.get(0).get("Input_JSON").toJSONList();
-		Insurance_data = zoho.crm.searchRecords("Post_Sanction","(Loan_Application:equals:" + loan_id + ")");
+		// Insurance START
+		Applicant_data = zoho.crm.getRelatedRecords("Contacts","Accounts",loan_application_id);
+		// 		info Applicant_data;
+		Insurance_data = zoho.crm.searchRecords("Post_Sanction","(Loan_Application:equals:" + loan_application_id + ")");
+		// 		info Insurance_data;
 		Insurer1_name = Insurance_data.get(0).get("Insurer");
 		Insurer2_name = Insurance_data.get(0).get("Additional_Insurer");
 		bajaj_Insurance1_type = Insurance_data.get(0).get("Insurance_Type");
+		E_SIGN_PAYLOAD = Map();
+		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
+		E_SIGN_PAYLOAD.put("date",zoho.currentdate);
+		E_SIGN_PAYLOAD.put("loan_application_number",get_loan_application.get("Loan_Application_No"));
+		E_SIGN_PAYLOAD.put("applicant_name",get_loan_application.get("Name1"));
+		E_SIGN_PAYLOAD.put("insurer1_type","Applicant");
+		count = 1;
+		full_name = "";
+		for each  applicant_data in Applicant_data
+		{
+			if(applicant_data.get("Applicants_Type") == "Co-applicant")
+			{
+				E_SIGN_PAYLOAD.put("co_applicant" + count + "_name",applicant_data.get("Applicant_Name"));
+				E_SIGN_PAYLOAD.put("insurer" + (count + 1) + "_type","Co-Applicant-" + count);
+				count = count + 1;
+			}
+			else if(applicant_data.get("Applicants_Type") == "Applicant")
+			{
+				full_name = ifnull(applicant_data.get("Full_Name"),"");
+				full_name = if(applicant_data.get("Constitution_Type") == "Sole Proprietor" && applicant_data.get("Applicant_Sub_Loan_Type") == "BL Non Individual",applicant_data.get("Entity_Name"),full_name);
+			}
+		}
+		// 		info count;
+		// 		if(!get_loan_application.get("Facility_Type").equalsIgnoreCase("Term Loan"))
+		// 		{
+		insurer1_display = "";
+		insurer2_display = "";
+		insurer_name_list = get_config_module.get(0).get("Input_JSON").toJSONList();
+		//Insurer Name - 
+		insurer1_display = insurer_name_list.getJSON(Insurer1_name);
+		insurer2_display = insurer_name_list.getJSON(Insurer2_name);
+		//Insurance type - 
 		life_insurance_display = if(Insurer1_name == "Bajaj Life",insurer_name_list.get(1).getJSON(Insurer1_name).toJSONList().getJSON(bajaj_Insurance1_type),insurer_name_list.get(1).getJSON(Insurer1_name).getJSON("Value"));
 		additional_insurance_display = insurer_name_list.get(1).getJSON(Insurer2_name).getJSON("Value");
-		esign_template.put("Life_insurance_display",if(life_insurance_display == "","Life Insurance",life_insurance_display));
-		esign_template.put("Additional_insurance_display",if(additional_insurance_display == "","Critical Illness and Personal Accident Cover",additional_insurance_display));
-		// M Izzath Suhail Joint Policy holder start
-		// 	{{LifeInsurance_Premium_Borrower}}
-		// {{LifeInsurance_Premium_CoBorrower}
-		info Insurance_data;
-		Ins_data2 = Insurance_data.get(0);
-		check_jointins = Ins_data2.get("Joint_Life_insurance");
-		primary_life_premium = Ins_data2.get("Life_Insurance_Premium_Primary_applicant");
-		info primary_life_premium;
-		primary_life_id = Ins_data2.get("Primary_Insurance_Policy_Holder").get("id");
-		info primary_life_id;
-		info check_jointins;
-		if(check_jointins == "No")
-		{
-			info applicants;
-			for each  applicant in applicants
-			{
-				info applicant.get("id");
-				if(applicant.get("id") == primary_life_id)
-				{
-					lifeins_app_type = applicant.get("Applicants_Type");
-				}
-			}
-			info lifeins_app_type;
-			if(lifeins_app_type == "Applicant")
-			{
-				info "s1";
-				primary_life_premium = Ins_data2.get("Premium_Credit");
-				esign_template.put("PrLife_Prm",primary_life_premium);
-				esign_template.put("CoApLife_Prm","--");
-			}
-			else
-			{
-				info "s2";
-				primary_life_premium = Ins_data2.get("Premium_Credit");
-				esign_template.put("CoApLife_Prm",primary_life_premium);
-				esign_template.put("PrLife_Prm","--");
-			}
-		}
-		else
-		{
-			info "s3";
-			coapp_life_premium = Ins_data2.get("Life_Insurance_Premium_Co_applicant");
-			info coapp_life_premium;
-			esign_template.put("PrLife_Prm",primary_life_premium);
-			esign_template.put("CoApLife_Prm",coapp_life_premium);
-		}
-		// 	<td>{{PrLife_Prm}}</td>
-		//                       <td>{{CoApLife_Prm}}</td>
-		// 		Primary_Insurance_Policy_Holder
-		// 		Joint_Insurance_Policy_Holder
-		// 		return "";
-		// M Izzath Suhail Joint Policy holder start
-	}
-	catch (e)
-	{
-		info "Error on Insurer type" + e.tostring();
-	}
-	//Insurer Type - Muthu - CTLZ-46376
-	// Bajaj - Jayadurgaa end
-	// 	old code - Jayadurgaa start 
-	/*if(recommendation.get("Insurer").equalsIgnoreCase("HDFC"))
-	{
-		esign_template.put("LifeInsurance_Amount","Rs." + post_sanction.get("Sum_Assured_Credit") + "/-");
-		esign_template.put("LifeInsurance_Premium","Rs." + post_sanction.get("Premium_Credit") + "/-");
-	}
-	else if(ifnull(recommendation.get("Additional_Insurer"),"").equalsIgnoreCase("HDFC"))
-	{
-		esign_template.put("LifeInsurance_Amount","Rs." + post_sanction.get("Sum_Assured_Credit") + "/-");
-		esign_template.put("LifeInsurance_Premium","Rs." + post_sanction.get("Additional_Premium") + "/-");
-	}
-	if(recommendation.get("Insurer").equalsIgnoreCase("Chola MS"))
-	{
-		esign_template.put("PersonalAccidentCover_Amount","Rs." + post_sanction.get("Chola_MS_Sum_Assured_Credit") + "/-");
-		esign_template.put("PersonalAccidentCover_Premium","Rs." + post_sanction.get("Premium_Credit") + "/-");
-	}
-	else if(ifnull(recommendation.get("Additional_Insurer"),"").equalsIgnoreCase("Chola MS"))
-	{
-		esign_template.put("PersonalAccidentCover_Amount","Rs." + post_sanction.get("Chola_MS_Sum_Assured_Credit") + "/-");
-		esign_template.put("PersonalAccidentCover_Premium","Rs." + post_sanction.get("Additional_Premium") + "/-");
-	}*/
-	// 	old code - Jayadurgaa end
-	esign_template.put("lead_id",application_no);
-	esign_template.put("loan_emi","Rs." + recommendation.get("Sanctioned_EMI") + "/-");
-	esign_template.put("loan_amount","Rs." + recommendation.get("Sanctioned_Loan_Amount") + "/-");
-	esign_template.put("loan_roi",recommendation.get("Sanctioned_ROI") + "%");
-	esign_template.put("date_of_agreement",curr_date);
-	esign_template.put("dropline_amount","Rs." + recommendation.get("Sanctioned_Loan_Amount") + "/-");
-	esign_template.put("borrower_email",app_email);
-	esign_template.put("borrower_mobile",phone.subString(3));
-	esign_template.put("login_fee","800");
-	esign_template.put("mobile_number",phone);
-	// 	Sivaranjani commented -  CTLZ- 61892
-	// 	esign_template.put("loan_tenure",recommendation.get("Recommended_Tenure"));
-	// 	jagathees hybrid Od start
-	if(IsHybrid)
-	{
-		// 		Sivaranjani added for Hybrid OD - Moratorium period - Dynamic
-		moratorium_period = ifnull(loan.get("Ownership"),"24").toNumber();
-		info moratorium_period;
-		esign_template.put("months_loan_tenure",moratorium_period);
-		// 		Sivaranjani ended
-		// 		Sivaranjani commented the below mentioned line for hybrid OD
-		// 		esign_template.put("months_loan_tenure","24");
-		// 		Sivaranjani added for Changes - CTLZ- 61892
-		info recommendation.get("Recommended_Tenure");
-		// 		Sivaranjani commented the below mentioned line
-		// 		tenure_hybrid = recommendation.get("Recommended_Tenure").toNumber() - 24;
-		tenure_hybrid = recommendation.get("Recommended_Tenure").toNumber() - moratorium_period;
-		info tenure_hybrid;
-		// 		Sivaranjani ended
-		esign_template.put("tenure_hybrid",tenure_hybrid);
-		esign_template.put("loan_tenure",recommendation.get("Recommended_Tenure"));
-	}
-	else
-	{
-		esign_template.put("loan_tenure",recommendation.get("Recommended_Tenure"));
-	}
-	// 	Sivaranjani ended
-	// 	jagathees hybrid Od end
-	templates = Map();
-	templates.put("template_values",esign_template);
-	template_list.add(templates);
-	info "------------->" + sign_coordinates;
-	//start of repayment schedule creation 
-	header_data = Map();
-	header_data.put("X-SERVICE-NAME","ZohoCRM");
-	header_data.put("X-SERVICE-ORG","60023672997");
-	//info header_data;
-	details = Map();
-	repay_cf_req = Map();
-	repay_cf_req.put("rec_id",recommendation_id);
-	// 	hybrid OD jagathees start
-	if(loan.get("Facility_Type") == "Term Loan")
-	{
-		repay_cf_resp = invokeurl
-		[
-			url :"https://www.zohoapis.in/crm/v8/functions/prepare_repayment_request/actions/execute?auth_type=oauth&request=" + repay_cf_req
-			type :POST
-			connection:"zohocrmall"
-		];
-		info repay_cf_resp;
-		if(repay_cf_resp.get("code") == "success")
-		{
-			repay_cf_resp = repay_cf_resp.get("details").get("output").toMap();
-			if(repay_cf_resp.get("status") == true)
-			{
-				details = repay_cf_resp.get("details");
-			}
-		}
-		urlval = "https://phonebridge.zoho.in/bfsibridge/v1/features/REPAYMENT_SCHEDULE/actions/execute";
-		execute = Map();
-		execute.put("consent_obtained",true);
-		execute.put("details",details);
-		lt = List();
-		lt.add("execution_path");
-		body = Map();
-		body.put("data",execute);
-		body.put("include",lt);
-		//info body
-		response = invokeurl
-		[
-			url :urlval
-			type :POST
-			parameters:body.toString()
-			headers:header_data
-			connection:"bfsibridgeusingoauth"
-			content-type:"application/json"
-		];
-		info "response:" + response;
-		schedule = response.get("data").get("execution_path").get(0).get("response").get("response_body").get("schedules").get("repayment_schedules");
-	}
-	else
-	{
-		rps_request = Map();
-		rps_request.put("loan_id",loan.get("id"));
-		rps_request.put("id",recommendation_id);
-		rfs_cf_resp = invokeurl
-		[
-			url :"https://www.zohoapis.in/crm/v8/functions/repayment_schedule_kfs/actions/execute?auth_type=oauth&rps_request=" + rps_request
-			type :POST
-			connection:"zohocrmall"
-		];
-		schedule = rfs_cf_resp.get("details").get("output").toMap().get("repayment_schedules");
-	}
-	// 	hybrid OD jagathees end
-	loggermap = Map();
-	loggermap.put("Request_Time",zoho.currenttime);
-	repayment_schedule_arr = List();
-	for each  sc in schedule
-	{
-		temp_val = Map();
-		temp_val.put("dueDate",sc.get("duedate").remove(".0"));
-		temp_val.put("openingPrincipal",sc.get("opening_balance").remove(".0"));
-		temp_val.put("installment",sc.get("emi_amount").remove(".0"));
-		temp_val.put("principal",sc.get("principal_paid").remove(".0"));
-		temp_val.put("intrest",sc.get("interest_paid").remove(".0"));
-		// 	jagathees hybrid Od start
-		if(IsHybrid)
-		{
-			temp_val.put("effectiveRate",sc.get("days"));
-		}
-		else
-		{
-			temp_val.put("effectiveRate",recommendation.get("Sanctioned_ROI") + " / 30");
-		}
-		// 	jagathees hybrid Od end
-		repayment_schedule_arr.add(temp_val);
-	}
-	esign_template.put("repaymentSchedule",repayment_schedule_arr);
-	// repayment first date
-	firstduedate = schedule.get(0).get("duedate").remove(".0");
-	esign_template.put("firstduedate",firstduedate.todate());
-	// -CTLZ-42971 - code start code updated by muthuraj
-	page_settings = Map();
-	productFlag = if(loan.get("Loan_Product_Type").equalsIgnoreCase("Business Loan") && loan.get("Constitution_Type").equalsIgnoreCase("Sole Proprietor"),true,false);
-	Sub_Loan_Type = ifnull(loan.get("Sub_Loan_Type"),"");
-	forFlag = if(Sub_Loan_Type.equalsIgnoreCase("BL SENP Individual"),false,true);
-	info "forFlag : " + forFlag;
-	page_settings.put("show_footer",productFlag && forFlag);
-	esign_template.put("page-settings",page_settings);
-	info esign_template;
-	// -CTLZ-42971 - code start code updated by muthuraj
-	//Start- New Esign Generate docuemnt API
-	data_map = Map();
-	data_map.put("consent_obtained",true);
-    info esign_template;
-	data_map.put("details",esign_template);
-	include_list = List();
-	include_list.add("execution_path");
-	finalDetails = Map();
-	finalDetails.put("data",data_map);
-	finalDetails.put("include",include_list);
-	info "finalDetails-------------" + finalDetails;
-	// 	urlval = "https://phonebridge.zoho.in/bfsibridge/v1/features/CHOLA_INTERNAL/actions/generate_document";
-	get_api_domain_wso2 = zoho.crm.getOrgVariable("Local_Onprem_WSO2");
-	urlval = "https://" + get_api_domain_wso2 + ".chola.murugappa.com/bridgeletterapi/1.0.0/letter/generate";
-	loggermap = Map();
-	loggermap.put("Request_Time",zoho.currenttime);
-	esign_gen_header_data = Map();
-	esign_gen_header_data.put("Authorization",standalone.get_api_token(get_api_domain_wso2));
-	info urlval;
-	info esign_gen_header_data;
-	response = invokeurl
-	[
-		url :urlval
-		type :POST
-		parameters:esign_template.toString()
-		headers:esign_gen_header_data
-		content-type:"application/json"
-	];
-	info response;
-	loggermap.put("Response_Time",zoho.currenttime);
-	loggermap.put("Application_Number",application_no);
-	loggermap.put("API","Esign Generate document");
-	loggermap.put("Name","Esign Generate document");
-	loggermap.put("Response",response.toString());
-	loggermap.put("Request",esign_template.toString());
-	loggermap.put("API_triggered_user",{"id":userid});
-	loggermap.put("Loan_Application",{"id":loan_id});
-	loggermap.put("Loan_Application_ID",loan_id.toString());
-	loggermap.put("API_Call_Status","Success");
-	loggermap.put("Deluge_Function_Name","Esign_Integration");
-	info zoho.crm.createRecord("Logger",loggermap);
-	//End- New Esign Generate docuemnt API
-	// Start - DMS 
-	return_message = "";
-	post_update = Map();
-	info ">>>>>>>>>>>>>>> " + response;
-	if(ifnull(response.get("data").get("dmsId"),"") != "")
-	{
-		dms_id = response.get("data").get("dmsId");
-		// CTLZ-40968 ---  Enhancement | OPS requirement - ZOHO LOS ( Reduction of Paper / Print out usage ) --- COde updated by Muthuraj
-		dms_id_array = List();
-		dms_id_array.add(dms_id);
-		// Generating the Additional documents 
-		Coordinates_payload = Map();
-		Coordinates_payload.put("action","Merge");
-		Coordinates_payload.put("document_size",0);
-		Coordinates_payload.put("Coordinate_number",0);
-		info Coordinates_payload;
-		// 		if(post_sanction.get("Chola_MS_Sum_Assured_Credit") > 0 || post_sanction.get("Sum_Assured_Credit") > 0)
+		E_SIGN_PAYLOAD.put("insurer1_name",insurer1_display);
+		E_SIGN_PAYLOAD.put("insurer2_name",insurer2_display);
+		// 		}
+		// 		else
 		// 		{
-		DMSIDResponce = standalone.CSEL_MERGE_CO_ORDINATES_E_SIGN(loan_id,Coordinates_payload);
-		if(DMSIDResponce.len() > 0)
+		// 			E_SIGN_PAYLOAD.put("insurer1_name",if(Insurer1_name.containsIgnoreCase("HDFC"),"HDFC Life Insurance Company Limited",if(Insurer1_name.containsIgnoreCase("ICICI"),"ICICI Prudential Life Insurance Company Limited","Bajaj Allianz Life Insurance Company Limited")));
+		// 			E_SIGN_PAYLOAD.put("insurer2_name",if(Insurer2_name.containsIgnoreCase("CHOLA MS"),"Cholamandalam MS General Insurance Company Limited",""));
+		// 		}
+		insurance_checked_val = if(get_post_sanction.get(0).get("Sum_Assured_Credit") > 0,"checked","");
+		chola_insurance_checked_val = if(get_post_sanction.get(0).get("Chola_MS_Sum_Assured_Credit") > 0,"checked","");
+		if(get_loan_application.get("Loan_Product_Type") == "Business Loan" && get_loan_application.get("Type_of_Employement") == "Non Sole Proprietor")
 		{
-			dms_id_array.add(DMSIDResponce);
-			//merging the PDF with Insurance
-			data_payload = Map();
-			data_payload.put("dmsSet",dms_id_array);
-			MERGE_DOC_ID = standalone.CSEL_GENERIC_API_CALL("/v1/features/CHOLA_INTERNAL/actions/merge_pdfs",data_payload.tomap());
-			info MERGE_DOC_ID;
-			MERGE_DOC_ID = MERGE_DOC_ID.get("error").get("data").get("dmsId");
+			E_SIGN_PAYLOAD.put("insurer1_applicant","");
+			E_SIGN_PAYLOAD.put("insurer1_coapplicant",insurance_checked_val);
+			E_SIGN_PAYLOAD.put("insurer1_co_applicant_names",Insurance_data.get(0).get("Policy_Holder_Name"));
+			E_SIGN_PAYLOAD.put("insurer2_applicant","");
+			E_SIGN_PAYLOAD.put("insurer2_coapplicant",chola_insurance_checked_val);
+			E_SIGN_PAYLOAD.put("insurer2_co_applicant_names",Insurance_data.get(0).get("Policy_Holder_Name"));
 		}
 		else
 		{
-			MERGE_DOC_ID = dms_id;
-		}
-		MERGE_DOC_ID = if(MERGE_DOC_ID.len() > 0,MERGE_DOC_ID,dms_id);
-		info MERGE_DOC_ID;
-		// CTLZ-40968 ---  Enhancement | OPS requirement - ZOHO LOS ( Reduction of Paper / Print out usage ) --- COde updated by Muthuraj
-		if(mode == "Physical")
-		{
-			return MERGE_DOC_ID;
-		}
-		details = Map();
-		details.put("dms_id",MERGE_DOC_ID);
-		data = Map();
-		data.put("consent_obtained",true);
-		data.put("mode","sync");
-		data.put("details",details);
-		include = List();
-		body = Map();
-		body.put("data",data);
-		body.put("include",include);
-		urlval = "https://phonebridge.zoho.in/bfsibridge/v1/features/DMS/actions/download_image";
-		loggermap = Map();
-		loggermap.put("Request_Time",zoho.currenttime);
-		dms_get_response = invokeurl
-		[
-			url :urlval
-			type :POST
-			parameters:body.toString()
-			headers:header_data
-			connection:"bfsibridgeusingoauth"
-			content-type:"application/json"
-		];
-		loggermap.put("Response_Time",zoho.currenttime);
-		loggermap.put("API","Esign Download image");
-		loggermap.put("Name","Esign Download image");
-		loggermap.put("Application_Number",application_no);
-		loggermap.put("Response",response.toString());
-		loggermap.put("API_triggered_user",{"id":userid});
-		loggermap.put("Loan_Application",{"id":loan_id});
-		loggermap.put("Loan_Application_ID",loan_id.toString());
-		loggermap.put("API_Call_Status","Success");
-		loggermap.put("Deluge_Function_Name","Esign_Integration");
-		info zoho.crm.createRecord("Logger",loggermap);
-		// response capture in logger
-		responsetFile = dms_get_response.toFile("API Reponse.json");
-		responsetFile.setParamName("file");
-		response_file = invokeurl
-		[
-			url :"https://www.zohoapis.in/crm/v8/files"
-			type :POST
-			files:responsetFile
-			connection:"zohocrmall"
-		];
-		downloadimagefileid = response_file.get("data").get(0).get("details").get("id");
-		loggermap.put("API_Response_File",{{"file_id":downloadimagefileid}});
-		//info dms_get_response;
-		if(dms_get_response.get("data").get("execution_status") == "executed")
-		{
-			info "1------------";
-			if(dms_get_response.get("data").get("result") != null)
+			info Insurance_data;
+			// M Izzath Suhail Joint Ins template
+			info Insurance_data.get(0).get("Primary_Insurance_Policy_Holder");
+			info Insurance_data.get(0).get("Joint_Life_insurance");
+			joint_flag = Insurance_data.get(0).get("Joint_Life_insurance");
+			Prim_pol_holdid = Insurance_data.get(0).get("Primary_Insurance_Policy_Holder").get("id");
+			info Prim_pol_holdid;
+			info insurance_checked_val;
+			info joint_flag;
+			// 			joint_flag ="No";
+			if(joint_flag == "No")
 			{
-				Esign_file_base_64 = dms_get_response.get("data").get("result").get("file").get("content");
-				return_message = "";
-				digio_map = Map();
-				digio_map.put("signers",signers);
-				digio_map.put("signature_verification",signers_details);
-				digio_map.put("sign_coordinates",sign_coordinates);
-				digio_map.put("expire_in_days",10);
-				digio_map.put("display_on_page","custom");
-				digio_map.put("notify_signers",true);
-				digio_map.put("send_sign_link",true);
-				digio_map.put("file_name","Esign_" + application_no + ".pdf");
-				digio_map.put("file_data",Esign_file_base_64);
-				//digio_map.put("file_data","");
-				//info "2------------" + digio_map;
-				// Sample signers added for test
-				// 			digio_map.put("signers",{{"identifier":"sasikalai@chola.murugappa.com","name":"Signer 1","sign_type":"aadhaar","reason":"nothing"}});
-				// 			digio_map.put("sign_coordinates",{"sasikalai@chola.murugappa.com":{"1":{{"llx":380.5,"lly":696.41,"urx":540.81,"ury":737.01}},"2":{{"llx":148.14,"lly":784.73,"urx":308.46,"ury":825.33}}}});
-				//End - DMS 
-				//Start - Upload docuement
-				digio_data = Map();
-				digio_data.put("consent_obtained",true);
-				digio_data.put("details",digio_map);
-				digio_final_map = Map();
-				digio_final_map.put("data",digio_data);
-				digio_final_map.put("include",{"execution_path"});
-				digio_header_data = Map();
-				digio_header_data.put("X-SERVICE-NAME","ZohoCRM");
-				digio_header_data.put("X-SERVICE-ORG","60023672997");
-				digio_url = "https://phonebridge.zoho.in/bfsibridge/v1/features/CHOLA_INTERNAL/actions/digio_upload_document";
-				loggermap = Map();
-				loggermap.put("Request_Time",zoho.currenttime);
-				digio_resp = invokeurl
+				query_1 = "select Applicants_Type,id from Contacts where id = '" + Prim_pol_holdid + "'";
+				// 	info query_1;
+				queryMap = Map();
+				queryMap.put("select_query",query_1);
+				extra_data = invokeurl
 				[
-					url :digio_url
+					url :"https://www.zohoapis.in/crm/v8/coql"
 					type :POST
-					parameters:digio_final_map.toString()
-					headers:digio_header_data
-					connection:"bfsibridgeusingoauth"
-					content-type:"application/json"
-				];
-				//info "digio_resp------------" + digio_resp;
-				loggermap.put("Response_Time",zoho.currenttime);
-				loggermap.put("API","Esign Upload Pdf");
-				loggermap.put("Name","Esign Upload Pdf");
-				loggermap.put("Application_Number",application_no);
-				// 			loggermap.put("Response",digio_resp.toString());
-				responsetFile = digio_resp.toFile("API Reponse.json");
-				responsetFile.setParamName("file");
-				response_file = invokeurl
-				[
-					url :"https://www.zohoapis.in/crm/v8/files"
-					type :POST
-					files:responsetFile
+					parameters:queryMap.toString()
 					connection:"zohocrmall"
 				];
-				downloadimagefileid = response_file.get("data").get(0).get("details").get("id");
-				loggermap.put("API_Response_File",{{"file_id":downloadimagefileid}});
-				loggermap.put("API_triggered_user",{"id":userid});
-				loggermap.put("Loan_Application",{"id":loan_id});
-				loggermap.put("Loan_Application_ID",loan_id.toString());
-				loggermap.put("Deluge_Function_Name","Esign_Integration");
-				//Nisha - 18-FEB-2025 - CTLZ-30900 - code Start
-				//info digio_resp;
-				if(digio_resp.get("status") != 'error')
+				info extra_data;
+				info insurance_checked_val;
+				type_of_app = extra_data.get("data").get(0).get("Applicants_Type");
+				if(type_of_app == "Applicant")
 				{
-					//swathi --start
-					//handling send back scnerio 
-					checklist_index = list();
-					values_list = list();
-					// 					info digio_resp;
-					// 					info digio_resp.get("data").get("execution_path").get(0).get("response").get("response_body");
-					agreement_status = digio_resp.get("data").get("execution_path").get(0).get("response").get("response_body");
-					pki_signature_details = agreement_status.get("signing_parties");
-					info pki_signature_details;
-					for each  signing_parties in pki_signature_details
-					{
-						applicant_type = "";
-						save_signername = "";
-						save_signerstatus = signing_parties.get("status");
-						signingPartyName = signing_parties.get("name");
-						for each  applicant in applicants
-						{
-							//info checklist_index;
-							if(checklist_index.contains(applicant.get("id")))
-							{
-								//info applicant.get("id");
-							}
-							else
-							{
-								first_name = applicant.get("First_Name1");
-								last_name = applicant.get("Last_Name");
-								middle_name = applicant.get("Middle_Name");
-								name = "";
-								if(first_name != null)
-								{
-									name = first_name + " ";
-								}
-								if(middle_name != null)
-								{
-									name = name + middle_name + " ";
-								}
-								if(last_name != null)
-								{
-									name = name + last_name;
-								}
-								full_name = ifnull(applicant.get("Full_Name"),"");
-								if(name.length() > full_name.length())
-								{
-									signer_name = name;
-								}
-								else
-								{
-									signer_name = full_name;
-								}
-								info signer_name;
-								if(applicant.get("Applicants_Type") == "Applicant" && applicant.get("Constitution_Type") != "Sole Proprietor" && applicant.get("Constitution_Type") != null)
-								{
-									signer_name = applicant.get("Name_of_the_Key_Person_Authorised_Individual");
-								}
-								info signer_name;
-								if(signingPartyName != null && signer_name.trim().toLowerCase() == signingPartyName.trim().toLowerCase())
-								{
-									applicant_type = applicant.get("Applicants_Type");
-									//info applicant_type;
-									checklist_index.add(applicant.get("id"));
-									save_signername = signer_name;
-									break;
-								}
-							}
-						}
-						esign_status = Map();
-						esign_status.put("Signer_Name_in_LOS",save_signername);
-						esign_status.put("Document_Status",signing_parties.get('status'));
-						esign_status.put("Applicant_type",applicant_type);
-						values_list.add(esign_status);
-					}
-					info values_list;
-					post_update.put("Esign_status_api_response",values_list);
-					post_update.put("Esign_Status",digio_resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("agreement_status"));
-					//swathi --end
-					post_update.put("agreement_status",digio_resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("agreement_status"));
-					////Nisha - 18-FEB-2025 - CTLZ-30900 - code start
-					post_update.put("Esign_Request_Doc_Id",digio_resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("id"));
-					// End - Upload PDF API 
-					loggermap.put("API_Call_Status","Success");
-					// 		info response.get("data").get("execution_path").get(0).get("time_taken") / 1000;
-					info response;
-					// 					loggermap.put("Time_Taken",(response.get("data").get("execution_path").get(0).get("time_taken") / 1000).toString() + " secs");
-					return_message = "Link sent successfully to customer!";
+					E_SIGN_PAYLOAD.put("insurer1_applicant","checked");
+					E_SIGN_PAYLOAD.put("insurer1_coapplicant","");
 				}
 				else
 				{
-					loggermap.put("API_Call_Status","Failed");
-					return_message = "Esign API failed!-";
+					E_SIGN_PAYLOAD.put("insurer1_applicant","");
+					E_SIGN_PAYLOAD.put("insurer1_coapplicant","checked");
 				}
 			}
 			else
 			{
-				loggermap.put("API_Call_Status","Failed");
-				return_message = "Unable to send Esign Document. Please contact administrator!";
+				info insurance_checked_val;
+				E_SIGN_PAYLOAD.put("insurer1_applicant","checked");
+				E_SIGN_PAYLOAD.put("insurer1_coapplicant","checked");
 			}
+			// M Izzath Suhail Joint Ins template end
+			// 			E_SIGN_PAYLOAD.put("insurer1_applicant",insurance_checked_val);
+			// 			E_SIGN_PAYLOAD.put("insurer1_coapplicant","");
+			E_SIGN_PAYLOAD.put("insurer1_co_applicant_names","");
+			E_SIGN_PAYLOAD.put("insurer2_applicant",chola_insurance_checked_val);
+			E_SIGN_PAYLOAD.put("insurer2_coapplicant","");
+			E_SIGN_PAYLOAD.put("insurer2_co_applicant_names","");
+			info E_SIGN_PAYLOAD;
 		}
-		else
-		{
-			loggermap.put("API_Call_Status","Failed");
-			return_message = "Esign API failed!--";
-		}
+		E_SIGN_PAYLOAD.put("insurer1_facility",life_insurance_display);
+		E_SIGN_PAYLOAD.put("insurer2_facility",additional_insurance_display);
+		// Insurance END
+		page_settings = Map();
+		productFlag = if(get_loan_application.get("Loan_Product_Type").equalsIgnoreCase("Business Loan"),true,false);
+		Sub_Loan_Type = ifnull(get_loan_application.get("Sub_Loan_Type"),"");
+		forFlag = if(Sub_Loan_Type.equalsIgnoreCase("BL SENP Individual") && get_loan_application.get("Constitution_Type").equalsIgnoreCase("Sole Proprietor"),false,true);
+		page_settings.put("show_footer",productFlag && forFlag);
+		E_SIGN_PAYLOAD.put("page-settings",page_settings);
+		E_SIGN_PAYLOAD.put("For_Applicant_Value",full_name);
+		// 		info E_SIGN_PAYLOAD;
 	}
-	else
-	{
-		loggermap.put("API_Call_Status","Failed");
-		return_message = "Esign API failed!---";
-	}
-	post_update.put("Signed_Agreement_DMS_ID","");
-	post_update.put("E_Sign_Request_Changed",false);
-	post_update.put("Resend_Count","4");
-	//added by prathiba for CTLZ-37025
-	info "Post Update" + post_update;
-	info "update rec:" + zoho.crm.updateRecord("Post_Sanction",id,post_update);
-	info zoho.crm.createRecord("Logger",loggermap);
+	// 	info E_SIGN_PAYLOAD;
+	GEMERATE_E_SIGN_ADDITIONAL_DOC_responce = standalone.CSEL_GENERIC_API_CALL(Generate_URL,E_SIGN_PAYLOAD.tomap());
+	info GEMERATE_E_SIGN_ADDITIONAL_DOC_responce;
+	DMS_ID = GEMERATE_E_SIGN_ADDITIONAL_DOC_responce.getJSON("error").getJSON("data").getJSON("dmsId");
+	info DMS_ID;
 }
 catch (e)
 {
-	emp = Map();
-	emp.put("details",dmp);
-	emp.put("error_message",e.toString());
-	emp.put("action_performed","Esign_Integration > Overall Catch.");
-	info emp;
-	info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
+	loggermap1 = Map();
+	loggermap1.put("Request_Time",zoho.currenttime);
+	loggermap1.put("API","CSEL_E_SIGN_JSON_PAYLOAD");
+	loggermap1.put("Name","E-Sign-Payload");
+	loggermap1.put("Deluge_Function_Name","CSEL_E_SIGN_JSON_PAYLOAD - standlone");
+	loggermap1.put("Loan_Application",loan_application_id);
+	loggermap1.put("Loan_Application_ID",loan_application_id.tostring());
+	loggermap1.put("API_Call_Status","Failed");
+	loggermap1.put("Application_Number",get_loan_application.getJSON("Loan_Application_No"));
+	loggermap1.put("Request",template_id);
+	loggermap1.put("Response",e.tostring());
+	info zoho.crm.createRecord("Logger",loggermap1,{"trigger":{"workflow"}});
+	info e.tostring();
 }
-return return_message;
+return DMS_ID;
 }
