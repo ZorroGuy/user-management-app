@@ -1,537 +1,668 @@
-string standalone.CSEL_E_SIGN_JSON_PAYLOAD(Int loan_application_id,String template_id)
-{
-Generate_URL = "/v1/features/CHOLA_INTERNAL/actions/generate_document";
-get_loan_application = zoho.crm.getRecordById("Accounts",loan_application_id);
-get_config_module = zoho.crm.searchRecords("Configuration_Module","(Name:equals:" + template_id + ")");
-// info get_config_module;
-get_post_sanction = zoho.crm.getRelatedRecords("Post_Sanction","Accounts",loan_application_id);
-info template_id;
-try 
-{
-	if(template_id == "CIFCL Consent Letter")
-	{
-		//CIFCL - start /// ifNull(get_loan_application.get("Disbursal_Date_and_Time").todate(),"")
-		//fetching Employee_code usiNG APi
-		PAN_PAYLOAD = Map();
-		PAN_LIST = List();
-		PAN_LIST.add(get_loan_application.get("Entity_PAN"));
-		PAN_PAYLOAD.put("PAN_NO",PAN_LIST);
-		try 
-		{
-			CIFCL_EMPLOYEE_CODE = standalone.CSEL_API_MANAGER(loan_application_id,"CIFCL_EMPLOYEE_CODE_USING_PAN_MOBILE",PAN_PAYLOAD.tomap(),null);
-			CIFCL_EMP_CODE = CIFCL_EMPLOYEE_CODE.getJSON("data").get(0).getJSON("EMPLOYEE_CODE");
-		}
-		catch (err)
-		{
-			CIFCL_EMP_CODE = "XXXXXX";
-		}
-		// 		info CIFCL_EMPLOYEE_CODE;
-		get_employement_details = zoho.crm.searchRecords("Employment_Details","(Loan_Application:equals:" + loan_application_id + ")");
-		E_SIGN_PAYLOAD = Map();
-		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
-		E_SIGN_PAYLOAD.put("employee_name",get_loan_application.get("Name1"));
-		E_SIGN_PAYLOAD.put("employee_code",CIFCL_EMP_CODE);
-		E_SIGN_PAYLOAD.put("employee_department",get_employement_details.get(0).get("Dept"));
-		E_SIGN_PAYLOAD.put("employee_designation",get_employement_details.get(0).get("Designation"));
-		E_SIGN_PAYLOAD.put("employee_location",get_employement_details.get(0).get("Office_City"));
-		E_SIGN_PAYLOAD.put("employee_loan_amount",get_loan_application.get("Sanctioned_Loan_Amount"));
-		E_SIGN_PAYLOAD.put("employee_loan_application_number",get_loan_application.get("Loan_Application_No"));
-		E_SIGN_PAYLOAD.put("employee_loan_date",zoho.currentdate);
-		E_SIGN_PAYLOAD.put("place",get_employement_details.get(0).get("Office_City"));
-		E_SIGN_PAYLOAD.put("date",zoho.currentdate);
-		// 			info E_SIGN_PAYLOAD;
-		//CIFCL - end	
-	}
-	else if(template_id == "Internal BT")
-	{
-		Applicant_data = zoho.crm.getRelatedRecords("Contacts","Accounts",loan_application_id);
-		// verification_data = zoho.crm.getRelatedRecords("Applicants_Details","Accounts",loan_application_id);
-		///
-		query = "select id, Type_of_Applicant from Applicants_Details where (Name='" + Applicant_data.get(0).get("LAN_NO") + "' and Type_of_Applicant='Applicant')  order by Created_Time desc limit 0,10";
-		queryMap = Map();
-		queryMap.put("select_query",query);
-		resp = invokeurl
-		[
-			url :"https://www.zohoapis.in/crm/v8/coql"
-			type :POST
-			parameters:queryMap.toString()
-			connection:"zohocrmall"
-		];
-		info resp;
-		info resp.get("data").get(0).get("id");
-		verification_data = resp.get("data");
-		////
-		E_SIGN_PAYLOAD = Map();
-		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
-		E_SIGN_PAYLOAD.put("date",zoho.currentdate);
-		if(get_loan_application.get("Constitution_Type") == "Partnership" || get_loan_application.get("Constitution_Type") == "Private Ltd" || get_loan_application.get("Constitution_Type") == "Public Ltd" || get_loan_application.get("Constitution_Type") == "Limited Liability Partnership" || get_loan_application.get("Constitution_Type") == "HUF" || get_loan_application.get("Constitution_Type") == "Trust" || get_loan_application.get("Constitution_Type") == "Society" || get_loan_application.get("Constitution_Type") == "OPC - One Person Company" || get_loan_application.get("Constitution_Type") == "Sole Proprietor" && get_loan_application.get("Sub_Loan_Type") == "BL Non Individual")
-		{
-			E_SIGN_PAYLOAD.put("entity_or_applicant_name",get_loan_application.get("Entity_Name"));
-		}
-		else
-		{
-			E_SIGN_PAYLOAD.put("entity_or_applicant_name",get_loan_application.get("Name1"));
-		}
-		E_SIGN_PAYLOAD.put("applicant_name",get_loan_application.get("Name1"));
-		E_SIGN_PAYLOAD.put("insurer1_type","Borrower");
-		//Existing loan agreement number
-		get_verification = zoho.crm.getRecordById("Applicants_Details",verification_data.get(0).get("id"));
-		Existing_Loan_Agreement_no = "";
-		Existing_Loan_amount = "";
-		payees_list = List();
-		Count = 1;
-		old_agreement_no = "";
-		foreclosure_sum = 0;
-		for each  fore_sum in get_verification.get("Fore_Closure_Details")
-		{
-			foreclosure_sum = foreclosure_sum + fore_sum.get("Fore_Closure_Amount_With_FC_Charges");
-		}
-		for each  app_no in get_verification.get("Posidex")
-		{
-			if(app_no.get("CSEL_Top_up") == "Yes" && app_no.get("Agreement_No") != null)
-			{
-				Internal_Amount_value = 0;
-				for each  fore_sum_unique in get_verification.get("Fore_Closure_Details")
-				{
-					if(fore_sum_unique.get("Loan_Agreement_No") == app_no.get("Agreement_No"))
-					{
-						Internal_Amount_value = fore_sum_unique.get("Fore_Closure_Amount_With_FC_Charges");
-					}
-				}
-				//list_of_existing_account
-				Existing_Loan_Agreement_no = Existing_Loan_Agreement_no + if(Existing_Loan_Agreement_no.len() > 0,", " + app_no.get("Agreement_No"),app_no.get("Agreement_No"));
-				//list_of_existing_amount
-				Existing_Loan_amount = Existing_Loan_amount + if(Existing_Loan_amount.len() > 0,", " + ifNull(app_no.get("Loan_Amount").toNumber(),0),ifNull(app_no.get("Loan_Amount").toNumber(),0));
-				//appending the payees_list
-				payees_map = Map();
-				payees_map.put("Sr_no",Count);
-				payees_map.put("Payees_Name","Cholamandalam Investment and Finance Company Limited");
-				payees_map.put("Internal_Account_no",app_no.get("Agreement_No"));
-				payees_map.put("Internal_IFSC","-");
-				payees_map.put("Internal_Amount","Rs. " + Internal_Amount_value + "/-");
-				old_agreement_no = old_agreement_no + app_no.get("Agreement_No");
-				payees_list.add(payees_map);
-				Count = Count + 1;
-			}
-		}
-		//comma seperated logic;
-		formatted_Existing_Loan_no = if(Existing_Loan_Agreement_no.contains(","),Existing_Loan_Agreement_no.toList(",").reverse().replaceFirst(","," dna ").toList().reverse(),Existing_Loan_Agreement_no);
-		formatted_Existing_Loan_amount = if(Existing_Loan_amount.contains(","),Existing_Loan_amount.toList(",").reverse().replaceFirst(","," dna ").toList().reverse(),Existing_Loan_amount);
-		E_SIGN_PAYLOAD.put("Existing_Loan_Agreement_no",formatted_Existing_Loan_no);
-		E_SIGN_PAYLOAD.put("Existing_Loan_Amount",formatted_Existing_Loan_amount);
-		//Existing LMS API has to be called and need to be added in the above list
-		queryMap = {"select_query":"select Response from Logger where (Application_Number=" + get_loan_application.get("Loan_Application_No") + "and Applicant_PAN=" + get_loan_application.get("Entity_PAN") + ") and (Name='POS Waiver') order by Created_Time desc limit 0,1"};
-		response = invokeurl
-		[
-			url :"https://www.zohoapis.in/crm/v8/coql"
-			type :POST
-			parameters:queryMap.toString()
-			connection:"zohocrmall"
-		];
-		// 		info response;
-		Old_aggrement_values = response.get("data").get(0).get("Response").get("data").get("execution_path").get(0).get("response").get("response_body").toJSONList();
-		existing_CO_app_pan = List();
-		for each  elem in Old_aggrement_values
-		{
-			for each  agg_val in old_agreement_no.tolist()
-			{
-				if(elem.getJSON("AGREEMENTNO") == agg_val && ifNull(elem.getJSON("COAPPLICANT_PAN_NO"),"").len() == 10)
-				{
-					existing_CO_app_pan.add(elem.getJSON("COAPPLICANT_PAN_NO"));
-				}
-				if(elem.getJSON("AGREEMENTNO") == agg_val && ifNull(elem.getJSON("GUARANTOR_PAN_NO"),"").len() == 10)
-				{
-					existing_CO_app_pan.add(elem.getJSON("GUARANTOR_PAN_NO"));
-				}
-			}
-		}
-		full_name = "";
-		count = 1;
-		combined_applicants = "";
-		co_app_flag = false;
-		current_CO_app_pan = list();
-		co_app_count = 1;
-		for each  applicant_data in Applicant_data
-		{
-			if(applicant_data.get("Applicants_Type") == "Co-applicant")
-			{
-				E_SIGN_PAYLOAD.put("co_applicant" + co_app_count + "_name",applicant_data.get("Applicant_Name"));
-				current_CO_app_pan.add(applicant_data.get("Co_App_PAN_No"));
-				E_SIGN_PAYLOAD.put("insurer" + (count + 1) + "_type","Co-Borrower-" + count);
-				combined_applicants = combined_applicants + applicant_data.get("Applicant_Name") + if(count == Applicant_data.size() - 1,"",", ");
-				count = count + 1;
-				co_app_count = co_app_count + 1;
-				co_app_flag = true;
-			}
-			else if(applicant_data.get("Applicants_Type") == "Applicant")
-			{
-				full_name = ifnull(applicant_data.get("Full_Name"),"");
-				full_name = if(applicant_data.get("Constitution_Type") == "Sole Proprietor" && applicant_data.get("Applicant_Sub_Loan_Type") == "BL Non Individual",applicant_data.get("Entity_Name"),full_name);
-			}
-			else
-			{
-				current_CO_app_pan.add(applicant_data.get("Guarantor_PAN_No"));
-				combined_applicants = combined_applicants + applicant_data.get("Applicant_Name") + if(count == Applicant_data.size() - 1,"",", ");
-				count = count + 1;
-				co_app_flag = true;
-			}
-		}
-		// 		info existing_CO_app_pan + " " + current_CO_app_pan;
-		//need to add the co applicant logic
-		dynamic_borrower_co_borrower = if(current_CO_app_pan.sort() != existing_CO_app_pan.sort() && co_app_flag,true,false);
-		// 		info dynamic_borrower_co_borrower;
-		// 		dynamic_borrower_co_borrower = if(true,true,false);
-		combined_applicants = if(combined_applicants.contains(","),combined_applicants.toList(",").reverse().replaceFirst(","," dna ").toList().reverse(),combined_applicants);
-		applicant_dynamic_content = if(dynamic_borrower_co_borrower,combined_applicants,"");
-		E_SIGN_PAYLOAD.put("dynamic_borrower_co_borrower",dynamic_borrower_co_borrower);
-		E_SIGN_PAYLOAD.put("combined_applicant",combined_applicants);
-		E_SIGN_PAYLOAD.put("Sanctioned_Date",if(get_post_sanction.get(0).get("KFS_Completed_DT"),get_post_sanction.get(0).get("KFS_Completed_DT").todate(),zoho.currentdate));
-		E_SIGN_PAYLOAD.put("E_Sign_Date",zoho.currentdate);
-		E_SIGN_PAYLOAD.put("Sanctioned_Loan_Amount",get_loan_application.get("Sanctioned_Loan_Amount"));
-		E_SIGN_PAYLOAD.put("Disbursing_bank_account_No",get_post_sanction.get(0).get("Bank_Name") + "(" + get_post_sanction.get(0).get("Change_bank_account_number").get("name") + ")");
-		BPI_Charges_CALCULATION = standalone.CSEL_BT_TRANSFER_CALCULATION(loan_application_id);
-		E_SIGN_PAYLOAD.put("Total_external_Amount",foreclosure_sum);
-		//exess_amount for payee
-		excess_amount_map = Map();
-		excess_amount_map.put("Sr_no",Count);
-		excess_amount_map.put("Payees_Name",E_SIGN_PAYLOAD.get("entity_or_applicant_name"));
-		excess_amount_map.put("Internal_Account_no","A/C No." + get_post_sanction.get(0).get("Change_bank_account_number").get("name"));
-		excess_amount_map.put("Internal_IFSC",get_post_sanction.get(0).get("Bank_Name") + " & " + get_post_sanction.get(0).get("IFSC_Code"));
-		excess_amount_map.put("Internal_Amount","-");
-		payees_list.add(excess_amount_map);
-		E_SIGN_PAYLOAD.put("payees",payees_list);
-		page_settings = Map();
-		productFlag = if(get_loan_application.get("Loan_Product_Type").equalsIgnoreCase("Business Loan"),true,false);
-		Sub_Loan_Type = ifnull(get_loan_application.get("Sub_Loan_Type"),"");
-		forFlag = if(Sub_Loan_Type.equalsIgnoreCase("BL SENP Individual") && get_loan_application.get("Constitution_Type").equalsIgnoreCase("Sole Proprietor"),false,true);
-		page_settings.put("show_footer",productFlag && forFlag);
-		E_SIGN_PAYLOAD.put("page-settings",page_settings);
-		E_SIGN_PAYLOAD.put("For_Applicant_Value",full_name);
-		info E_SIGN_PAYLOAD;
-	}
-	else if(template_id == "NOC-VF")
-	{
-		//VF - start	
-		query = "select Full_Name,Kyc_Address,Primary_Business_Address,Constitution_Type,Loan_Type,Applicants_Type from Contacts where Account_Name=" + loan_application_id + "order by Applicants_Type asc limit 0, 2";
-		query_map = Map();
-		query_map.put("select_query",query);
-		get_applicants_data = invokeurl
-		[
-			url :"https://www.zohoapis.in/crm/v8/coql"
-			type :POST
-			parameters:query_map.toString()
-			connection:"zohocrmall"
-		];
-		// 		info get_applicants_data;
-		E_SIGN_PAYLOAD = Map();
-		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
-		E_SIGN_PAYLOAD.put("date",zoho.currentdate);
-		E_SIGN_PAYLOAD.put("place",get_loan_application.get("City"));
-		count = 1;
-		agreement_no = List();
-		list_count = 0;
-		for each  applicant_val in get_applicants_data.get("data")
-		{
-			address_api = if(applicant_val.get("Kyc_Address") != null,"Kyc_Address","Primary_Business_Address");
-			if(applicant_val.get("Applicants_Type") == "Applicant")
-			{
-				E_SIGN_PAYLOAD.put("name_of_borrower",applicant_val.get("Full_Name"));
-				E_SIGN_PAYLOAD.put("address_of_borrower",applicant_val.get(address_api));
-			}
-			else if(applicant_val.get("Applicants_Type") == "Co-applicant")
-			{
-				E_SIGN_PAYLOAD.put("name_of_coborrower" + count,applicant_val.get("Full_Name"));
-				E_SIGN_PAYLOAD.put("address_of_coborrower" + count,applicant_val.get(address_api));
-				count = count + 1;
-			}
-			list_count = list_count + 1;
-		}
-		// 		info list_count;
-		E_SIGN_PAYLOAD.put("application_no",get_loan_application.get("Loan_Application_No"));
-		pan_val = get_loan_application.get("Entity_PAN");
-		//alert need to remove
-		// 		pan_val = "EMCPK0939N";
-		try 
-		{
-			Vehicle_no = zoho.crm.searchRecords("VF_Surrogate_Masters","(Pan_No:equals:" + pan_val + ")");
-			VF_agreement_no = Vehicle_no.get(0).get("Name");
-			Vehicle_no = Vehicle_no.get(0).get("Vehicle_No");
-		}
-		catch (e)
-		{
-			Vehicle_no = "XXXXXXXX";
-			VF_agreement_no = "XXXXXXXX";
-			// 			info e;
-		}
-		//regis_no_data.get("data").get(0).get("REGD_NO")
-		E_SIGN_PAYLOAD.put("agreement_no",ifNull(VF_agreement_no,"XXXXXXXX"));
-		E_SIGN_PAYLOAD.put("identity_no",ifNull(Vehicle_no,"XXXXXXXX"));
-		// 			info  E_SIGN_PAYLOAD;
-		//VF - end
-	}
-	else if(template_id == "BT-Agreement")
-	{
-		//BT -Start
-		E_SIGN_PAYLOAD = Map();
-		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
-		E_SIGN_PAYLOAD.put("created_date",zoho.currentdate);
-		E_SIGN_PAYLOAD.put("loan_application_no",get_loan_application.get("Loan_Application_No"));
-		E_SIGN_PAYLOAD.put("sanctioned_loan_amount",get_loan_application.get("Sanctioned_Loan_Amount"));
-		E_SIGN_PAYLOAD.put("applicant_name",get_loan_application.get("Name1"));
-		E_SIGN_PAYLOAD.put("designation","CTO");
-		E_SIGN_PAYLOAD.put("insurer1_type","Borrower");
-		get_recomendation = zoho.crm.searchRecords("Overall_Eligibility","Loan_Application:equals:" + loan_application_id + "");
-		Applicant_data = zoho.crm.getRelatedRecords("Contacts","Accounts",loan_application_id);
-		get_recomendation_details = zoho.crm.getRecordById("Overall_Eligibility",get_recomendation.get(0).get("id"));
-		BT_Transfer = List();
-		BT_transfer_final_calc = Map();
-		BT_group_applicant = List();
-		BT_group_applicant_obj = Map();
-		BT_group_applicant_obj.put("text",get_loan_application.get("Name1") + " ( " + "''" + "Borrower" + "''" + " )");
-		BT_group_applicant_obj.put("style","b");
-		BT_group_applicant.add(BT_group_applicant_obj);
-		// Add separator depending on applicant list size
-		BT_group_applicant_obj = Map();
-		if(Applicant_data.size() > 0)
-		{
-			BT_group_applicant_obj.put("text","and");
-		}
-		else
-		{
-			BT_group_applicant_obj.put("text",",");
-		}
-		BT_group_applicant_obj.put("style","p");
-		BT_group_applicant.add(BT_group_applicant_obj);
-		//calling the BT transfer calculation function for remaining amount to be given to the end user
-		try 
-		{
-			BT_USER_CALCULATION = standalone.CSEL_BT_TRANSFER_CALCULATION(loan_application_id);
-			// 			info BT_USER_CALCULATION;
-			disbursalPaymentDetails = BT_USER_CALCULATION.get("disbursalPaymentDetails");
-			BT_transfer_final_calc.put("s_no",1);
-			BT_transfer_final_calc.put("bank",get_loan_application.get("Name1"));
-			BT_transfer_final_calc.put("account_no",disbursalPaymentDetails.get(0).get("accountNumber"));
-			BT_transfer_final_calc.put("bank_name_with_ifsc",disbursalPaymentDetails.get(0).get("bank_name") + ", " + disbursalPaymentDetails.get(0).get("bankIdentificationCode"));
-			BT_transfer_final_calc.put("amount",null);
-			BT_Transfer.add(BT_transfer_final_calc);
-		}
-		catch (err)
-		{
-			// 			info err;
-		}
-		external_count = 2;
-		loan_sanctioned_bank = "";
-		actual_bank_count = 1;
-		External_total_amount = 0;
-		for each  bt_subfom in get_recomendation_details.get("Balance_Transfers")
-		{
-			BT_Transfer_Child = Map();
-			BT_Transfer_Child.put("s_no",external_count);
-			BT_Transfer_Child.put("bank",bt_subfom.get("Financier_Name"));
-			BT_Transfer_Child.put("account_no",bt_subfom.get("Disbursement_favoring_to"));
-			BT_Transfer_Child.put("bank_name_with_ifsc",bt_subfom.get("Financier_Name") + ", " + bt_subfom.get("Disbursement_favoring_to"));
-			BT_Transfer_Child.put("amount",bt_subfom.get("Total_Outstanding_Balance_in_Rs"));
-			BT_Transfer.add(BT_Transfer_Child);
-			actual_bank_count = actual_bank_count + 1;
-			loan_sanctioned_bank = loan_sanctioned_bank + bt_subfom.get("Financier_Name") + if(actual_bank_count == get_recomendation_details.get("Balance_Transfers").size() + 1,"",", ");
-			external_count = external_count + 1;
-			External_total_amount = External_total_amount + bt_subfom.get("Total_Outstanding_Balance_in_Rs");
-		}
-		E_SIGN_PAYLOAD.put("loan_sanctioned_bank",loan_sanctioned_bank);
-		count = 1;
-		// 		combined_applicants = get_loan_application.get("Name1") + if(count == Applicant_data.size(),"",", ");
-		// 		if
-		full_name = "";
-		for each  applicant_data in Applicant_data
-		{
-			if(applicant_data.get("Applicants_Type") == "Co-applicant")
-			{
-				E_SIGN_PAYLOAD.put("co_applicant" + count + "_name",applicant_data.get("Applicant_Name"));
-				E_SIGN_PAYLOAD.put("insurer" + (count + 1) + "_type","Co-Borrower-" + count);
-				BT_group_applicant_obj = Map();
-				if(count == Applicant_data.size())
-				{
-					BT_group_applicant_obj.put("text"," ");
-					BT_group_applicant_obj.put("style","p");
-				}
-				else
-				{
-					BT_group_applicant_obj.put("text",applicant_data.get("Applicant_Name") + " ( " + "''" + "Co-Borrower-" + count + "''" + " )");
-					BT_group_applicant_obj.put("style","b");
-				}
-				BT_group_applicant.add(BT_group_applicant_obj);
-			}
-			else if(applicant_data.get("Applicants_Type") == "Applicant")
-			{
-				full_name = ifnull(applicant_data.get("Full_Name"),"");
-				full_name = if(applicant_data.get("Constitution_Type") == "Sole Proprietor" && applicant_data.get("Applicant_Sub_Loan_Type") == "BL Non Individual",applicant_data.get("Entity_Name"),full_name);
-			}
-		}
-		E_SIGN_PAYLOAD.put("combined_applicants",combined_applicants);
-		//updated BT letter
-		E_SIGN_PAYLOAD.put("Total_external_Amount",External_total_amount);
-		E_SIGN_PAYLOAD.put("payees",BT_Transfer);
-		page_settings = Map();
-		productFlag = if(get_loan_application.get("Loan_Product_Type").equalsIgnoreCase("Business Loan"),true,false);
-		Sub_Loan_Type = ifnull(get_loan_application.get("Sub_Loan_Type"),"");
-		forFlag = if(Sub_Loan_Type.equalsIgnoreCase("BL SENP Individual") && get_loan_application.get("Constitution_Type").equalsIgnoreCase("Sole Proprietor"),false,true);
-		page_settings.put("show_footer",productFlag && forFlag);
-		E_SIGN_PAYLOAD.put("page-settings",page_settings);
-		E_SIGN_PAYLOAD.put("For_Applicant_Value",full_name);
-		E_SIGN_PAYLOAD.put("BT_group_applicant",BT_group_applicant);
-		info E_SIGN_PAYLOAD;
-		// BT - END
-	}
-	else if(template_id == "Insurance Template")
-	{
-		// Insurance START
-		Applicant_data = zoho.crm.getRelatedRecords("Contacts","Accounts",loan_application_id);
-		// 		info Applicant_data;
-		Insurance_data = zoho.crm.searchRecords("Post_Sanction","(Loan_Application:equals:" + loan_application_id + ")");
-		// 		info Insurance_data;
-		Insurer1_name = Insurance_data.get(0).get("Insurer");
-		Insurer2_name = Insurance_data.get(0).get("Additional_Insurer");
-		bajaj_Insurance1_type = Insurance_data.get(0).get("Insurance_Type");
-		E_SIGN_PAYLOAD = Map();
-		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
-		E_SIGN_PAYLOAD.put("date",zoho.currentdate);
-		E_SIGN_PAYLOAD.put("loan_application_number",get_loan_application.get("Loan_Application_No"));
-		E_SIGN_PAYLOAD.put("applicant_name",get_loan_application.get("Name1"));
-		E_SIGN_PAYLOAD.put("insurer1_type","Applicant");
-		count = 1;
-		full_name = "";
-		for each  applicant_data in Applicant_data
-		{
-			if(applicant_data.get("Applicants_Type") == "Co-applicant")
-			{
-				E_SIGN_PAYLOAD.put("co_applicant" + count + "_name",applicant_data.get("Applicant_Name"));
-				E_SIGN_PAYLOAD.put("insurer" + (count + 1) + "_type","Co-Applicant-" + count);
-				count = count + 1;
-			}
-			else if(applicant_data.get("Applicants_Type") == "Applicant")
-			{
-				full_name = ifnull(applicant_data.get("Full_Name"),"");
-				full_name = if(applicant_data.get("Constitution_Type") == "Sole Proprietor" && applicant_data.get("Applicant_Sub_Loan_Type") == "BL Non Individual",applicant_data.get("Entity_Name"),full_name);
-			}
-		}
-		// 		info count;
-		// 		if(!get_loan_application.get("Facility_Type").equalsIgnoreCase("Term Loan"))
-		// 		{
-		insurer1_display = "";
-		insurer2_display = "";
-		insurer_name_list = get_config_module.get(0).get("Input_JSON").toJSONList();
-		//Insurer Name - 
-		insurer1_display = insurer_name_list.getJSON(Insurer1_name);
-		insurer2_display = insurer_name_list.getJSON(Insurer2_name);
-		//Insurance type - 
-		life_insurance_display = if(Insurer1_name == "Bajaj Life",insurer_name_list.get(1).getJSON(Insurer1_name).toJSONList().getJSON(bajaj_Insurance1_type),insurer_name_list.get(1).getJSON(Insurer1_name).getJSON("Value"));
-		additional_insurance_display = insurer_name_list.get(1).getJSON(Insurer2_name).getJSON("Value");
-		E_SIGN_PAYLOAD.put("insurer1_name",insurer1_display);
-		E_SIGN_PAYLOAD.put("insurer2_name",insurer2_display);
-		// 		}
-		// 		else
-		// 		{
-		// 			E_SIGN_PAYLOAD.put("insurer1_name",if(Insurer1_name.containsIgnoreCase("HDFC"),"HDFC Life Insurance Company Limited",if(Insurer1_name.containsIgnoreCase("ICICI"),"ICICI Prudential Life Insurance Company Limited","Bajaj Allianz Life Insurance Company Limited")));
-		// 			E_SIGN_PAYLOAD.put("insurer2_name",if(Insurer2_name.containsIgnoreCase("CHOLA MS"),"Cholamandalam MS General Insurance Company Limited",""));
-		// 		}
-		insurance_checked_val = if(get_post_sanction.get(0).get("Sum_Assured_Credit") > 0,"checked","");
-		chola_insurance_checked_val = if(get_post_sanction.get(0).get("Chola_MS_Sum_Assured_Credit") > 0,"checked","");
-		if(get_loan_application.get("Loan_Product_Type") == "Business Loan" && get_loan_application.get("Type_of_Employement") == "Non Sole Proprietor")
-		{
-			E_SIGN_PAYLOAD.put("insurer1_applicant","");
-			E_SIGN_PAYLOAD.put("insurer1_coapplicant",insurance_checked_val);
-			E_SIGN_PAYLOAD.put("insurer1_co_applicant_names",Insurance_data.get(0).get("Policy_Holder_Name"));
-			E_SIGN_PAYLOAD.put("insurer2_applicant","");
-			E_SIGN_PAYLOAD.put("insurer2_coapplicant",chola_insurance_checked_val);
-			E_SIGN_PAYLOAD.put("insurer2_co_applicant_names",Insurance_data.get(0).get("Policy_Holder_Name"));
-		}
-		else
-		{
-			info Insurance_data;
-			// M Izzath Suhail Joint Ins template
-			info Insurance_data.get(0).get("Primary_Insurance_Policy_Holder");
-			info Insurance_data.get(0).get("Joint_Life_insurance");
-			joint_flag = Insurance_data.get(0).get("Joint_Life_insurance");
-			Prim_pol_holdid = Insurance_data.get(0).get("Primary_Insurance_Policy_Holder").get("id");
-			info Prim_pol_holdid;
-			info insurance_checked_val;
-			info joint_flag;
-			// 			joint_flag ="No";
-			if(joint_flag == "No")
-			{
-				query_1 = "select Applicants_Type,id from Contacts where id = '" + Prim_pol_holdid + "'";
-				// 	info query_1;
-				queryMap = Map();
-				queryMap.put("select_query",query_1);
-				extra_data = invokeurl
-				[
-					url :"https://www.zohoapis.in/crm/v8/coql"
-					type :POST
-					parameters:queryMap.toString()
-					connection:"zohocrmall"
-				];
-				info extra_data;
-				info insurance_checked_val;
-				type_of_app = extra_data.get("data").get(0).get("Applicants_Type");
-				if(type_of_app == "Applicant")
-				{
-					E_SIGN_PAYLOAD.put("insurer1_applicant","checked");
-					E_SIGN_PAYLOAD.put("insurer1_coapplicant","");
-				}
-				else
-				{
-					E_SIGN_PAYLOAD.put("insurer1_applicant","");
-					E_SIGN_PAYLOAD.put("insurer1_coapplicant","checked");
-				}
-			}
-			else
-			{
-				info insurance_checked_val;
-				E_SIGN_PAYLOAD.put("insurer1_applicant","checked");
-				E_SIGN_PAYLOAD.put("insurer1_coapplicant","checked");
-			}
-			// M Izzath Suhail Joint Ins template end
-			// 			E_SIGN_PAYLOAD.put("insurer1_applicant",insurance_checked_val);
-			// 			E_SIGN_PAYLOAD.put("insurer1_coapplicant","");
-			E_SIGN_PAYLOAD.put("insurer1_co_applicant_names","");
-			E_SIGN_PAYLOAD.put("insurer2_applicant",chola_insurance_checked_val);
-			E_SIGN_PAYLOAD.put("insurer2_coapplicant","");
-			E_SIGN_PAYLOAD.put("insurer2_co_applicant_names","");
-			info E_SIGN_PAYLOAD;
-		}
-		E_SIGN_PAYLOAD.put("insurer1_facility",life_insurance_display);
-		E_SIGN_PAYLOAD.put("insurer2_facility",additional_insurance_display);
-		// Insurance END
-		page_settings = Map();
-		productFlag = if(get_loan_application.get("Loan_Product_Type").equalsIgnoreCase("Business Loan"),true,false);
-		Sub_Loan_Type = ifnull(get_loan_application.get("Sub_Loan_Type"),"");
-		forFlag = if(Sub_Loan_Type.equalsIgnoreCase("BL SENP Individual") && get_loan_application.get("Constitution_Type").equalsIgnoreCase("Sole Proprietor"),false,true);
-		page_settings.put("show_footer",productFlag && forFlag);
-		E_SIGN_PAYLOAD.put("page-settings",page_settings);
-		E_SIGN_PAYLOAD.put("For_Applicant_Value",full_name);
-		// 		info E_SIGN_PAYLOAD;
-	}
-	// 	info E_SIGN_PAYLOAD;
-	GEMERATE_E_SIGN_ADDITIONAL_DOC_responce = standalone.CSEL_GENERIC_API_CALL(Generate_URL,E_SIGN_PAYLOAD.tomap());
-	info GEMERATE_E_SIGN_ADDITIONAL_DOC_responce;
-	DMS_ID = GEMERATE_E_SIGN_ADDITIONAL_DOC_responce.getJSON("error").getJSON("data").getJSON("dmsId");
-	info DMS_ID;
+/////////////////////curret templet okay for the insidure okay 
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Insurance Letter</title>
+  <style>
+    body {
+      font-size: 14px;
+      line-height: 24px;
+      letter-spacing: 0.3px;
+      margin: 0 2cm;
+    }
+
+    div {
+      display: block;
+      border: 0px solid red;
+    }
+
+    td,
+    th {
+      width: 50%;
+      border: 0px solid green;
+      vertical-align: top;
+    }
+
+    .noc_hold_for_vf_repayment_surrogate_main_container {
+      width: 100%;
+    }
+
+    .noc_hold_for_vf_repayment_surrogate_csel_each_parent_row {
+      width: 100%;
+      clear: both;
+    }
+
+    .noc_hold_for_vf_repayment_surrogate_main_container_min_height {
+      min-height: 1475px;
+    }
+
+    .insurance_letter_csel_each_parent_row div table td {
+      line-height: 1.2rem;
+    }
+
+    @media print {
+      .page-break {
+        page-break-after: always;
+      }
+    }
+  </style>
+</head>
+
+<body
+  style="font-family: Calibri, sans-serif; letter-spacing: 0.3px; text-align: justify; color: #000000; page-break-after: always; -webkit-print-color-adjust: exact;">
+  <div
+    class="noc_hold_for_vf_repayment_surrogate_main_container noc_hold_for_vf_repayment_surrogate_main_container_min_height">
+    <div class="noc_hold_for_vf_repayment_surrogate_csel_each_parent_row">
+      <div style="
+            font-size: 15px;
+            text-align: center;
+            font-weight: 600;  padding-bottom: 20px;">Insurance Letter
+      </div>
+      <div class="noc_hold_for_vf_repayment_surrogate_csel_each_parent_row">
+        <span style="float:right; text-align:right">
+          <div><b>Date:</b> {{date}}</div>
+        </span>
+      </div>
+      <div class="noc_hold_for_vf_repayment_surrogate_csel_each_parent_row">
+        <div>From:</div>
+        <div style="padding: 0px 5px">
+          <table style="width: 100%; text-align: left; border:0px solid black;">
+            <tr>
+              <td>
+                {{#if applicant_name}}
+                  <p style="font-weight:bold;margin:0px; padding:0px;">
+                    {{applicant_name}}
+                    ({{insurer1_type}})</p>
+                {{/if}}
+                {{#if co_applicant1_name}}
+                  <p style="font-weight:bold;margin:0px; padding:0px;">
+                    {{co_applicant1_name}}
+                    ({{insurer2_type}})</p>
+                {{/if}}
+                {{#if co_applicant2_name}}
+                  <p style="font-weight:bold;margin:0px; padding:0px;">
+                    {{co_applicant2_name}}
+                    ({{insurer3_type}})</p>
+                {{/if}}
+                {{#if co_applicant3_name}}
+                  <p style="font-weight:bold;margin:0px; padding:0px;">
+                    {{co_applicant3_name}}
+                    ({{insurer4_type}})</p>
+                {{/if}}
+                {{#if co_applicant4_name}}
+                  <p style="font-weight:bold;margin:0px; padding:0px;">
+                    {{co_applicant4_name}}
+                    ({{insurer5_type}})</p>
+                {{/if}}
+                {{#if co_applicant5_name}}
+                  <p style="font-weight:bold;margin:0px; padding:0px;">
+                    {{co_applicant5_name}}
+                    ({{insurer6_type}})</p>
+                {{/if}}
+              </td>
+            </tr>
+          </table>
+        </div>
+      </div>
+      <div class="noc_hold_for_vf_repayment_surrogate_csel_each_parent_row">
+        <div style="padding-top: 10px;">To:</div>
+        <div style="padding: 0px 5px">
+          <table
+            style="width: 100%; line-height: 1.5em; text-align: left; border:0px solid black;">
+            <tr>
+              <td>
+                <span style="font-weight:bold;">
+                  Cholamandalam Investment and Finance Company Limited, <br />
+                </span>
+                <span>
+                  Chola Crest, C54 & C55 & Super B-4, <br />
+                  Thiru Vi Ka Industrial Estate, Guindy, Chennai - 600032.
+                </span>
+              </td>
+            </tr>
+          </table>
+        </div>
+      </div>
+      <div class="noc_hold_for_vf_repayment_surrogate_csel_each_parent_row">
+        <div>
+          <p><b>Dear Sir,</b></p>
+        </div>
+        <div>
+          <p><b>Sub: Availing of insurance facility</b></p>
+        </div>
+        <div><b>Ref: </b>Loan Application No: {{loan_application_number}}</div>
+        <div>
+          <p>I/We have entered into an agreement with you/accepted terms for
+            availing a finance facility. I/We
+            hereby authorize you to deduct from the sanctioned facility
+            amount/undertake to pay the
+            insurance premium for the below insurance products :</p>
+          <table
+            style="width: 100%; text-align: left;border: 1px solid black;border-collapse: collapse"
+            cellpadding="5">
+            <tr style="background-color: #001f5f; color: white">
+              <td
+                style="width:35%;border: 1px solid #000; border-right-color: #fff">
+                Name of Insurer</td>
+              <td
+                style="width:25%;border: 1px solid #000;border-right-color: #fff">
+                Insurance Facility
+              </td>
+              <td
+                style="width:10%;border: 1px solid #000;border-right-color: #fff">
+                Applicant</td>
+              <td style="width:30%;border: 1px solid #000;">Co-applicant</td>
+            </tr>
+            <tr>
+              <td style="width:35%;border: 1px solid #000;">{{insurer1_name}}
+              </td>
+              <td style="width:25%;border: 1px solid #000;">
+                {{insurer1_facility}}</td>
+              <td style="width:10%;border: 1px solid #000;"><input
+                  type='checkbox' {{insurer1_applicant}} /><label
+                  style="position:relative; top:-3px">Yes</label></td>
+              <td style="width:30%;border: 1px solid #000;"><input
+                  type='checkbox' {{insurer1_coapplicant}} /><label
+                  style="position:relative; top:-3px">Yes,<b>{{insurer1_co_applicant_names}}</label></b>
+              </td>
+            </tr>
+            <tr>
+              <td style="width:35%;border: 1px solid #000;">{{insurer2_name}}
+              </td>
+              <td style="width:25%;border: 1px solid #000;">
+                {{insurer2_facility}}</td>
+              <td style="width:10%;border: 1px solid #000;"><input
+                  type='checkbox' {{insurer2_applicant}} /><label
+                  style="position:relative; top:-3px">Yes</td>
+              <td style="width:30%;border: 1px solid #000;"><input
+                  type='checkbox' {{insurer2_coapplicant}} /><label
+                  style="position:relative; top:-2.5px">Yes,<b>{{insurer2_co_applicant_names}}</label></b>
+              </td>
+            </tr>
+          </table>
+          <p>As opted above, I/we request you to submit the insurance proposal
+            with the respective insurer/s.
+            I/We also request you to pay the insurance premium/s and such other
+            amounts directly to the
+            insurer/s on my/our behalf. </p>
+          <p>I/We am/are aware that mere consent/signing the proposal form does
+            not guarantee the insurance
+            cover/s opted herein. In the event of rejection of my/our insurance
+            proposal by the insurer for
+            whatsoever reasons, or for the losses if any suffered by me/us, I/we
+            shall not hold you
+            responsible for the same under any circumstances. On such rejection
+            of insurance proposal, you
+            may adjust the aforesaid premium amount against the amounts payable
+            under the aforesaid loan
+            account.</p>
+          <p>I/We, of my/our own volition, have opted for the said insurance cover(s) based on my/our independent assessment of their merit and suitability. I/We confirm that I/we have not relied upon, nor been influenced by, any suggestion or advice from you or any of your employees. I/We further confirm that I/we have received/accessed the relevant product literature and brochures, and have read and understood them for a better understanding of the key features, terms, and benefits of the insurance product(s) prior to selecting the same. I/We am/are fully aware of the provisions relating to Know Your Customer (KYC) and Anti-Money Laundering (AML) norms and confirm that I/we have complied with all such requirements.</p>
+          <p>I/We hereby agree that this letter will form the basis of contract
+            between me/us and the
+            insurer/s. I/We agree, abide by and bound by all terms and
+            conditions/ rules and regulations of
+            the insurance contract/s, and you will in no way connected with the
+            merits of any claim lodged
+            by me/us with the insurer/s. If any of my/our claim being repudiated
+            by the insurer for
+            whatsoever reasons, I/we shall take up the same directly with
+            insurer.</p>
+          <p>I/We agree and understand that in the event of any claim under the
+            group policy (excluding
+            critical illness)is/are materialized, the claim will be directly
+            paid to you and on receipt of
+            claim amount and realization of entire amounts payable under the
+            finance facility, you will
+            release no due letter.</p>
+        </div>
+
+
+      </div>
+    </div>
+  </div>
+  {{#if page-settings.show_footer}}
+    <div class="footer-label" style="font-size: 10px;">
+      For {{For_Applicant_Value}}
+    </div>
+  {{/if}}
+  <div class="insurance_letter_csel_each_parent_row">
+    <div>
+      <table
+        style="width: 100%; text-align: left; padding-top: 80px;  font-size: 12px;">
+        <tr>
+          <td style="width:33%; text-align:left;">
+            {{#if applicant_name}}
+              <div>{{applicant_name}}</div>
+              <div style="font-weight:bold">{{insurer1_type}}</div>
+            {{/if}}
+          </td>
+          <td style="width:33%; text-align:left;">
+            {{#if co_applicant1_name}}
+              <div>{{co_applicant1_name}}</div>
+              <div style="font-weight:bold">{{insurer2_type}}</div>
+            {{/if}}
+          </td>
+          <td style="width:33%; text-align:left;">
+            {{#if co_applicant2_name}}
+              <div>{{co_applicant2_name}}</div>
+              <div style="font-weight:bold">{{insurer3_type}}</div>
+            {{/if}}
+          </td>
+        </tr>
+      </table>
+    </div>
+  </div>
+  <div class="insurance_letter_csel_each_parent_row">
+    <div>
+      <table
+        style="width: 100%; text-align: left; padding-top: 80px; font-size: 12px;">
+        <tr>
+          <td style="width:33%; text-align:left;">
+            {{#if co_applicant3_name}}
+              <div>{{co_applicant3_name}}</div>
+              <div style="font-weight:bold">{{insurer4_type}}</div>
+            {{/if}}
+          </td>
+          <td style="width:33%; text-align:left;">
+            {{#if co_applicant4_name}}
+              <div>{{co_applicant4_name}}</div>
+              <div style="font-weight:bold">{{insurer5_type}}</div>
+            {{/if}}
+          </td>
+          <td style="width:33%; text-align:left;">
+            {{#if co_applicant5_name}}
+              <div>{{co_applicant5_name}}</div>
+              <div style="font-weight:bold">{{insurer6_type}}</div>
+            {{/if}}
+          </td>
+        </tr>
+      </table>
+    </div>
+  </div>
+</body>
+
+</html>
+
+			 ///////////////////////////////end 
+
+
+///new html code okayh now make the chnages okay as thge dynamic okay liek the first one 
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Insurance Consent Form</title>
+
+<style>
+body{
+    font-family: Arial, sans-serif;
+    font-size:11px;
+    margin:15px;
+    color:#000;
 }
-catch (e)
-{
-	loggermap1 = Map();
-	loggermap1.put("Request_Time",zoho.currenttime);
-	loggermap1.put("API","CSEL_E_SIGN_JSON_PAYLOAD");
-	loggermap1.put("Name","E-Sign-Payload");
-	loggermap1.put("Deluge_Function_Name","CSEL_E_SIGN_JSON_PAYLOAD - standlone");
-	loggermap1.put("Loan_Application",loan_application_id);
-	loggermap1.put("Loan_Application_ID",loan_application_id.tostring());
-	loggermap1.put("API_Call_Status","Failed");
-	loggermap1.put("Application_Number",get_loan_application.getJSON("Loan_Application_No"));
-	loggermap1.put("Request",template_id);
-	loggermap1.put("Response",e.tostring());
-	info zoho.crm.createRecord("Logger",loggermap1,{"trigger":{"workflow"}});
-	info e.tostring();
+
+
+
+.title{
+    text-align:center;
+    font-weight:bold;
+    font-size:16px;
+    padding:10px;
 }
-return DMS_ID;
+
+.address{
+    padding:5px 10px;
+    line-height:1.4;
 }
+
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+table td,
+table th{
+    border:1px solid #000;
+    padding:4px;
+    vertical-align:top;
+}
+
+th{
+    background:#f2f2f2;
+    text-align:center;
+}
+
+.section{
+    padding:8px;
+    line-height:1.5;
+    text-align:justify;
+}
+
+.checkbox-group{
+    display:flex;
+    gap:10px;
+    align-items:center;
+}
+
+.footer-sign{
+    width:100%;
+}
+
+.footer-sign td{
+    height:90px;
+}
+
+.signature-box{
+    margin-top:40px;
+}
+
+.small-text{
+    font-size:10px;
+}
+.consent-section{
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #000;
+}
+
+.consent-section p{
+    margin: 4px 0;
+    text-align: justify;
+}
+
+.consent-section h4{
+    margin: 10px 0 6px;
+    font-size: 13px;
+ 
+}
+
+.premium-consent{
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+
+}
+
+.premium-consent input[type="checkbox"]{
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+}
+
+.line{
+    display: inline-block;
+    border-bottom: 1px solid #000;
+    height: 14px;
+    vertical-align: middle;
+}
+
+.line.long{
+    width: 180px;
+}
+
+.premium-consent input[type="checkbox"]{
+    width: 10px;
+    height: 10px;
+    margin-top: 2px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="title">
+        CONSENT FOR OPTIONAL INSURANCE PRODUCT(S)
+    </div>
+
+    <div class="address">
+        <strong>To</strong><br>
+        CHOLAMANDALAM INVESTMENT AND FINANCE COMPANY LIMITED ("CIFCL"),<br>
+        Chola Crest, C-54B, 5th Floor B-4, Thiru Vi Ka Industrial Estate,
+        Guindy, Chennai - 600032.
+    </div>
+
+    <table>
+        <tr>
+            <td width="25%"><b>Date</b></td>
+            <td width="25%"></td>
+            <td width="25%"><b>Applicant Name</b></td>
+            <td width="25%"></td>
+        </tr>
+
+        <tr>
+            <td><b>C-O Applicant Name</b></td>
+            <td></td>
+            <td><b>Loan Application / Agreement No.</b></td>
+            <td></td>
+        </tr>
+    </table>
+
+    <div class="section small-text">
+        NOTE: Each insurance product listed below is optional and is not a
+        condition for sanction, disbursement or pricing of the loan.
+        Insurance shall not influence underwriting decisions. Purchase
+        of insurance products is voluntary and based on independent choice.
+    </div>
+
+    <div class="section">
+        I/we confirm that I/we have received the separate product specific
+        Key Features and Terms and Conditions sheet for each insurance
+        product offered to me/us.
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Name of Insurer</th>
+                <th>Insurance Product</th>
+                <th>Coverage Period</th>
+                <th>Premium Incl. Taxes (Rs.)</th>
+                <th>Applicant Selection</th>
+                <th>Co-Applicant Selection</th>
+                
+                
+            </tr>
+        </thead>
+
+        <tbody>
+
+            <tr>
+                <td>HDFC Life Insurance Company Ltd</td>
+                <td>Life Insurance</td>
+                <td></td>
+                <td></td>
+                <td>
+                    <div class="checkbox-group">
+                        <input type="checkbox"> NO
+                        <input type="checkbox"> YES
+                    </div>
+                </td>
+                <td>
+                    <div class="checkbox-group">
+                        <input type="checkbox"> NO
+                        <input type="checkbox"> YES
+                    </div>
+                </td>
+            </tr>
+
+            <tr>
+                <td>Cholamandalam MS General Insurance Co. Ltd</td>
+                <td>Personal Accident Cover</td>
+                <td></td>
+                <td></td>
+                <td>
+                    <div class="checkbox-group">
+                        <input type="checkbox"> NO
+                        <input type="checkbox"> YES
+                    </div>
+                </td>
+                <td>
+                    <div class="checkbox-group">
+                        <input type="checkbox"> NO
+                        <input type="checkbox"> YES
+                    </div>
+                </td>
+            </tr>
+
+            <tr>
+                <td>Bajaj General Insurance Company Ltd</td>
+                <td>Personal Accident Cover</td>
+                <td></td>
+                <td></td>
+                <td>
+                    <div class="checkbox-group">
+                        <input type="checkbox"> NO
+                        <input type="checkbox"> YES
+                    </div>
+                </td>
+                <td>
+                    <div class="checkbox-group">
+                        <input type="checkbox"> NO
+                        <input type="checkbox"> YES
+                    </div>
+                </td>
+            </tr>
+
+            <tr>
+                <td>Bajaj Life Insurance Company Ltd</td>
+                <td>Life Insurance</td>
+                <td></td>
+                <td></td>
+                <td>
+                    <div class="checkbox-group">
+                        <input type="checkbox"> NO
+                        <input type="checkbox"> YES
+                    </div>
+                </td>
+                <td>
+                    <div class="checkbox-group">
+                        <input type="checkbox"> NO
+                        <input type="checkbox"> YES
+                    </div>
+                </td>
+            </tr>
+
+            <tr>
+                <td>Other</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+            </tr>
+
+        </tbody>
+    </table>
+
+    <!--<div class="section">-->
+    <!--    I/We understand that purchase of insurance product(s) is voluntary-->
+    <!--    and not mandatory for sanction or disbursement of loan.-->
+    <!--    I also confirm that all information and documents required-->
+    <!--    for applicable KYC and AML compliance have been provided.-->
+    <!--</div>-->
+    
+    <!-- Consent for Financing / Payment of Premium -->
+
+<div class="consent-section">
+    <p>
+        I/We, on my/our own volition, opt for only the insurance product(s)
+        marked <strong>"YES"</strong> above, after considering their merits,
+        suitability and appropriateness for my/our requirements. I/We confirm
+        that no product has been made compulsory or bundled with the loan.
+        I/We also confirm that the information and documents required for
+        applicable KYC and AML compliance have been/will be provided as
+        required by the insurer and applicable law.
+    </p>
+
+    <p>
+        For each product marked <strong>"YES"</strong>, I/we authorise CIFCL
+        to forward the relevant proposal and required information to the
+        respective insurer for processing. I/We understand that issuance of
+        the policy and settlement of any claim are subject to the insurer's
+        decision and the applicable policy terms.
+    </p>
+
+    <p>
+        I/We am/are aware that mere consent/signing the proposal form does
+        not guarantee issuance of the insurance policy/ies opted herein.
+        If any proposal is not accepted or the corresponding policy is not
+        issued by the insurer(s), the premium refunded by the insurer(s),
+        where financed under the loan, shall be adjusted by CIFCL against
+        the amounts payable under the aforesaid loan account and the same
+        shall be intimated to me/us.
+    </p>
+
+    <p>
+        I/We agree and understand that in the event of any claim under a
+        group policy in which CIFCL is the master policyholder/beneficiary
+        (excluding hospital cash & critical illness), the claim amount will
+        be paid directly to CIFCL and appropriated towards the amounts
+        outstanding under the finance facility, and the balance, if any,
+        shall be paid to me/us or my/our nominee/legal heir(s), as applicable.
+        On realisation of the entire amounts payable under the finance
+        facility, CIFCL will release the no due certificate and security
+        related documents, if any.
+    </p>
+
+    <h4>Consent for financing/payment of premium (As applicable):</h4>
+
+    <div class="premium-consent">
+        <span>
+           <input type="checkbox">  I/We expressly authorise CIFCL to pay the total premium of
+            Rs. <span class="line long"></span>
+            (including tax as stated in the table above) for only the
+            insurance product(s) marked <strong>"YES"</strong> above to the
+            respective insurer(s) on my/our behalf and to include/debit such
+            amount from the sanctioned loan facility. I/We understand that,
+            where a premium forms part of the loan, applicable interest and
+            charges may be payable on that amount in accordance with the
+            loan documents.
+        </span>
+    </div>
+
+    <p>
+        I/We understand that CIFCL will send me/us an acknowledgement of
+        this application with a contact number for queries and, upon issuance,
+        a copy of the policy/certificate of insurance and its Terms and
+        Conditions. I/We may cancel any policy within the free-look period
+        as per its terms and conditions and receive a refund, subject to
+        applicable insurer rules and deductions.
+    </p>
+
+</div>
+
+    <table class="footer-sign">
+        <tr>
+            <td width="50%">
+                <strong>Applicant Signature / Thumb Impression</strong>
+                <div class="signature-box">
+                    Name: __________________________<br><br>
+                    Signature: ______________________
+                </div>
+            </td>
+
+            <td width="50%">
+                <strong>Co-Applicant Signature / Thumb Impression</strong>
+                <div class="signature-box">
+                    Name: __________________________<br><br>
+                    Signature: ______________________
+                </div>
+            </td>
+        </tr>
+    </table>
+
+</div>
+
+</body>
+</html>
+
+			 ////////////////////
