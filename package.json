@@ -93,8 +93,8 @@ th{background:#f2f2f2;text-align:center;}
             <tr>
                 <td>HDFC Life Insurance Company Ltd</td>
                 <td>Life Insurance</td>
-                <td>{{hdfc_period}}</td>
-                <td>{{hdfc_premium}}</td>
+                <td></td>
+                <td></td>
                 <td><div class="checkbox-group">
                     <input type="checkbox" {{hdfc_app_no}}> NO
                     <input type="checkbox" {{hdfc_app_yes}}> YES
@@ -107,8 +107,8 @@ th{background:#f2f2f2;text-align:center;}
             <tr>
                 <td>Cholamandalam MS General Insurance Co. Ltd</td>
                 <td>Personal Accident Cover</td>
-                <td>{{chola_period}}</td>
-                <td>{{chola_premium}}</td>
+                <td></td>
+                <td></td>
                 <td><div class="checkbox-group">
                     <input type="checkbox" {{chola_app_no}}> NO
                     <input type="checkbox" {{chola_app_yes}}> YES
@@ -121,8 +121,8 @@ th{background:#f2f2f2;text-align:center;}
             <tr>
                 <td>Bajaj General Insurance Company Ltd</td>
                 <td>Personal Accident Cover</td>
-                <td>{{bajajgen_period}}</td>
-                <td>{{bajajgen_premium}}</td>
+                <td></td>
+                <td></td>
                 <td><div class="checkbox-group">
                     <input type="checkbox" {{bajajgen_app_no}}> NO
                     <input type="checkbox" {{bajajgen_app_yes}}> YES
@@ -135,8 +135,8 @@ th{background:#f2f2f2;text-align:center;}
             <tr>
                 <td>Bajaj Life Insurance Company Ltd</td>
                 <td>Life Insurance</td>
-                <td>{{bajajlife_period}}</td>
-                <td>{{bajajlife_premium}}</td>
+                <td></td>
+                <td></td>
                 <td><div class="checkbox-group">
                     <input type="checkbox" {{bajajlife_app_no}}> NO
                     <input type="checkbox" {{bajajlife_app_yes}}> YES
@@ -149,8 +149,8 @@ th{background:#f2f2f2;text-align:center;}
             <tr>
                 <td>Other: {{other_insurer_name}}</td>
                 <td>{{other_product}}</td>
-                <td>{{other_period}}</td>
-                <td>{{other_premium}}</td>
+                <td></td>
+                <td></td>
                 <td><div class="checkbox-group">
                     <input type="checkbox" {{other_app_no}}> NO
                     <input type="checkbox" {{other_app_yes}}> YES
