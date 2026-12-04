@@ -1,141 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Insurance Consent Form</title>
+<style>
+body{font-family:Arial,sans-serif;font-size:11px;margin:15px;color:#000;}
+.title{text-align:center;font-weight:bold;font-size:16px;padding:10px;}
+.address{padding:5px 10px;line-height:1.4;}
+table{width:100%;border-collapse:collapse;}
+table td,table th{border:1px solid #000;padding:4px;vertical-align:top;}
+th{background:#f2f2f2;text-align:center;}
+.section{padding:8px;line-height:1.5;text-align:justify;}
+.checkbox-group{display:flex;gap:10px;align-items:center;}
+.footer-sign{width:100%;}
+.footer-sign td{height:90px;}
+.signature-box{margin-top:40px;}
+.small-text{font-size:10px;}
+.consent-section{font-family:Arial,sans-serif;font-size:12px;line-height:1.35;color:#000;}
+.consent-section p{margin:4px 0;text-align:justify;}
+.consent-section h4{margin:10px 0 6px;font-size:13px;}
+.premium-consent{display:flex;align-items:flex-start;gap:5px;}
+.premium-consent input[type="checkbox"]{width:10px;height:10px;margin-top:2px;}
+.line{display:inline-block;border-bottom:1px solid #000;height:14px;vertical-align:middle;}
+.line.long{min-width:180px;text-align:center;}
+</style>
+</head>
+<body>
+<div class="container">
 
-	else if(template_id == "Insurance Template")
-	{
-		// Insurance START - CTLZ-79346 Revised Insurance declaration letter
-		Applicant_data = zoho.crm.getRelatedRecords("Contacts","Accounts",loan_application_id);
-		Insurance_data = zoho.crm.searchRecords("Post_Sanction","(Loan_Application:equals:" + loan_application_id + ")");
-		Ins_rec = Insurance_data.get(0);
-		E_SIGN_PAYLOAD = Map();
-		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
-		E_SIGN_PAYLOAD.put("date",zoho.currentdate);
-		E_SIGN_PAYLOAD.put("loan_application_number",get_loan_application.get("Loan_Application_No"));
-		E_SIGN_PAYLOAD.put("applicant_name",get_loan_application.get("Name1"));
-		E_SIGN_PAYLOAD.put("insurer1_type","Applicant");
-		// Applicant / Co-applicant names
-		count = 1;
-		full_name = "";
-		co_app_name_list = List();
-		for each  applicant_data in Applicant_data
-		{
-			if(applicant_data.get("Applicants_Type") == "Co-applicant")
-			{
-				E_SIGN_PAYLOAD.put("co_applicant" + count + "_name",applicant_data.get("Applicant_Name"));
-				E_SIGN_PAYLOAD.put("insurer" + (count + 1) + "_type","Co-Applicant-" + count);
-				co_app_name_list.add(applicant_data.get("Applicant_Name"));
-				count = count + 1;
-			}
-			else if(applicant_data.get("Applicants_Type") == "Applicant")
-			{
-				full_name = ifnull(applicant_data.get("Full_Name"),"");
-				full_name = if(applicant_data.get("Constitution_Type") == "Sole Proprietor" && applicant_data.get("Applicant_Sub_Loan_Type") == "BL Non Individual",applicant_data.get("Entity_Name"),full_name);
-			}
-		}
-		E_SIGN_PAYLOAD.put("co_applicant_names",if(co_app_name_list.size() > 0,co_app_name_list.toString(", "),"-"));
-		// Coverage period - blank (no field available)
-		coverage_period = "";
-		// Default every row to NO / blank
-		row_keys = {"hdfc","chola","bajajgen","bajajlife","other"};
-		for each  rk in row_keys
-		{
-			E_SIGN_PAYLOAD.put(rk + "_period","");
-			E_SIGN_PAYLOAD.put(rk + "_premium","");
-			E_SIGN_PAYLOAD.put(rk + "_app_yes","");
-			E_SIGN_PAYLOAD.put(rk + "_app_no","checked");
-			E_SIGN_PAYLOAD.put(rk + "_coapp_yes","");
-			E_SIGN_PAYLOAD.put(rk + "_coapp_no","checked");
-		}
-		E_SIGN_PAYLOAD.put("other_insurer_name","");
-		E_SIGN_PAYLOAD.put("other_product","");
-		// Life insurance selection - Applicant / Co-applicant / Joint
-		is_bl_non_sole = get_loan_application.get("Loan_Product_Type") == "Business Loan" && get_loan_application.get("Type_of_Employement") == "Non Sole Proprietor";
-		joint_flag = ifnull(Ins_rec.get("Joint_Life_insurance"),"No");
-		life_app = false;
-		life_coapp = false;
-		life_premium = ifnull(Ins_rec.get("Premium_Credit"),0).toDecimal();
-		if(is_bl_non_sole)
-		{
-			life_coapp = true;
-		}
-		else if(joint_flag == "No")
-		{
-			type_of_app = "Applicant";
-			prim_holder = Ins_rec.get("Primary_Insurance_Policy_Holder");
-			if(prim_holder != null)
-			{
-				for each  applicant_data in Applicant_data
-				{
-					if(applicant_data.get("id") == prim_holder.get("id"))
-					{
-						type_of_app = applicant_data.get("Applicants_Type");
-					}
-				}
-			}
-			life_app = type_of_app == "Applicant";
-			life_coapp = !life_app;
-		}
-		else
-		{
-			life_app = true;
-			life_coapp = true;
-			life_premium = ifnull(Ins_rec.get("Life_Insurance_Premium_Primary_applicant"),0).toDecimal() + ifnull(Ins_rec.get("Life_Insurance_Premium_Co_applicant"),0).toDecimal();
-		}
-		// Additional insurance (Chola MS / BAGIC) selection
-		add_selected = ifnull(Ins_rec.get("Additional_Insurer"),"") != "" && (ifnull(Ins_rec.get("Chola_MS_Sum_Assured_Credit"),0).toDecimal() > 0 || ifnull(Ins_rec.get("Additional_Premium"),0).toDecimal() > 0);
-		add_premium = ifnull(Ins_rec.get("Additional_Premium"),0).toDecimal();
-		// Insurer 1 = Life, Insurer 2 = Additional (PA)
-		opted = List();
-		opted.add({"name":ifnull(Ins_rec.get("Insurer"),""),"kind":"life","app":life_app,"coapp":life_coapp,"premium":life_premium});
-		opted.add({"name":ifnull(Ins_rec.get("Additional_Insurer"),""),"kind":"additional","app":add_selected && !is_bl_non_sole,"coapp":add_selected && is_bl_non_sole,"premium":add_premium});
-		total_premium = 0;
-		for each  ins in opted
-		{
-			ins_name = ins.get("name");
-			if(ins_name == "" || (!ins.get("app") && !ins.get("coapp")))
-			{
-				continue;
-			}
-			up = ins_name.toUpperCase();
-			if(up.contains("HDFC"))
-			{
-				rk = "hdfc";
-			}
-			else if(up.contains("CHOLA"))
-			{
-				rk = "chola";
-			}
-			else if(up.contains("BAJAJ"))
-			{
-				rk = if(ins.get("kind") == "life","bajajlife","bajajgen");
-			}
-			else
-			{
-				rk = "other";
-				E_SIGN_PAYLOAD.put("other_insurer_name",ins_name);
-				E_SIGN_PAYLOAD.put("other_product",if(ins.get("kind") == "life","Life Insurance","Personal Accident Cover"));
-			}
-			E_SIGN_PAYLOAD.put(rk + "_period",coverage_period);
-			E_SIGN_PAYLOAD.put(rk + "_premium",ins.get("premium"));
-			if(ins.get("app"))
-			{
-				E_SIGN_PAYLOAD.put(rk + "_app_yes","checked");
-				E_SIGN_PAYLOAD.put(rk + "_app_no","");
-			}
-			if(ins.get("coapp"))
-			{
-				E_SIGN_PAYLOAD.put(rk + "_coapp_yes","checked");
-				E_SIGN_PAYLOAD.put(rk + "_coapp_no","");
-			}
-			total_premium = total_premium + ins.get("premium");
-		}
-		E_SIGN_PAYLOAD.put("total_premium",if(total_premium > 0,total_premium,""));
-		E_SIGN_PAYLOAD.put("premium_consent_checked",if(total_premium > 0,"checked",""));
-		// Insurance END
-		page_settings = Map();
-		productFlag = if(get_loan_application.get("Loan_Product_Type").equalsIgnoreCase("Business Loan"),true,false);
-		Sub_Loan_Type = ifnull(get_loan_application.get("Sub_Loan_Type"),"");
-		forFlag = if(Sub_Loan_Type.equalsIgnoreCase("BL SENP Individual") && get_loan_application.get("Constitution_Type").equalsIgnoreCase("Sole Proprietor"),false,true);
-		page_settings.put("show_footer",productFlag && forFlag);
-		E_SIGN_PAYLOAD.put("page-settings",page_settings);
-		E_SIGN_PAYLOAD.put("For_Applicant_Value",full_name);
-		info E_SIGN_PAYLOAD;
-	}
+    <div class="title">CONSENT FOR OPTIONAL INSURANCE PRODUCT(S)</div>
+
+    <div class="address">
+        <strong>To</strong><br>
+        CHOLAMANDALAM INVESTMENT AND FINANCE COMPANY LIMITED ("CIFCL"),<br>
+        Chola Crest, C 54&amp; 55, Super B-4, Thiru Vi Ka Industrial Estate,
+        Guindy, Chennai - 600032.
+    </div>
+
+    <table>
+        <tr>
+            <td width="25%"><b>Date</b></td>
+            <td width="25%">{{date}}</td>
+            <td width="25%"><b>Applicant Name</b></td>
+            <td width="25%">{{applicant_name}}</td>
+        </tr>
+        <tr>
+            <td><b>Co-Applicant Name</b></td>
+            <td>{{co_applicant_names}}</td>
+            <td><b>Loan Application / Agreement No.</b></td>
+            <td>{{loan_application_number}}</td>
+        </tr>
+    </table>
+
+    <div class="section small-text">
+        <b>NOTE:</b> <i>Each insurance product listed below is optional and is not a
+        condition for sanction, disbursement or pricing of the loan. Each product is
+        underwritten and issued by the respective insurer. CIFCL acts only as a
+        Corporate Agent / facilitator, as applicable, and does not underwrite the
+        insurance risk. Where insurance of the financed asset (e.g., motor insurance)
+        is required under the loan terms, I/we are free to obtain it from any insurer
+        of my/our choice and submit proof of the same to CIFCL.</i>
+    </div>
+
+    <div class="section">
+        I/We confirm that I/we received the separate product-specific Key Features
+        and Terms and Conditions sheet for each insurance product offered to me/us.<br>
+        I/We have read, or the same has been explained to me/us by CIFCL's
+        employee/representative in my/our preferred/vernacular language, and I/we
+        have understood the key features, benefits, coverage, free-look period,
+        premium and applicable charges, material exclusions and risks, policy period,
+        waiting or lock-in conditions, cancellation/exit terms, claim procedure and
+        other material terms of each product selected below. I/We had the opportunity
+        to ask questions and obtain clarifications.<br>
+        I/We voluntarily select only the insurance product(s) marked <b>"YES"</b> below.
+        Any product not marked as "YES" by the respective applicant/co-applicant shall
+        be treated as not opted:
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Name of Insurer</th>
+                <th>Insurance Product</th>
+                <th>Coverage Period</th>
+                <th>Premium Incl. Taxes (Rs.)</th>
+                <th>Applicant Selection</th>
+                <th>Co-Applicant Selection</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>HDFC Life Insurance Company Ltd</td>
+                <td>Life Insurance</td>
+                <td>{{hdfc_period}}</td>
+                <td>{{hdfc_premium}}</td>
+                <td><div class="checkbox-group">
+                    <input type="checkbox" {{hdfc_app_no}}> NO
+                    <input type="checkbox" {{hdfc_app_yes}}> YES
+                </div></td>
+                <td><div class="checkbox-group">
+                    <input type="checkbox" {{hdfc_coapp_no}}> NO
+                    <input type="checkbox" {{hdfc_coapp_yes}}> YES
+                </div></td>
+            </tr>
+            <tr>
+                <td>Cholamandalam MS General Insurance Co. Ltd</td>
+                <td>Personal Accident Cover</td>
+                <td>{{chola_period}}</td>
+                <td>{{chola_premium}}</td>
+                <td><div class="checkbox-group">
+                    <input type="checkbox" {{chola_app_no}}> NO
+                    <input type="checkbox" {{chola_app_yes}}> YES
+                </div></td>
+                <td><div class="checkbox-group">
+                    <input type="checkbox" {{chola_coapp_no}}> NO
+                    <input type="checkbox" {{chola_coapp_yes}}> YES
+                </div></td>
+            </tr>
+            <tr>
+                <td>Bajaj General Insurance Company Ltd</td>
+                <td>Personal Accident Cover</td>
+                <td>{{bajajgen_period}}</td>
+                <td>{{bajajgen_premium}}</td>
+                <td><div class="checkbox-group">
+                    <input type="checkbox" {{bajajgen_app_no}}> NO
+                    <input type="checkbox" {{bajajgen_app_yes}}> YES
+                </div></td>
+                <td><div class="checkbox-group">
+                    <input type="checkbox" {{bajajgen_coapp_no}}> NO
+                    <input type="checkbox" {{bajajgen_coapp_yes}}> YES
+                </div></td>
+            </tr>
+            <tr>
+                <td>Bajaj Life Insurance Company Ltd</td>
+                <td>Life Insurance</td>
+                <td>{{bajajlife_period}}</td>
+                <td>{{bajajlife_premium}}</td>
+                <td><div class="checkbox-group">
+                    <input type="checkbox" {{bajajlife_app_no}}> NO
+                    <input type="checkbox" {{bajajlife_app_yes}}> YES
+                </div></td>
+                <td><div class="checkbox-group">
+                    <input type="checkbox" {{bajajlife_coapp_no}}> NO
+                    <input type="checkbox" {{bajajlife_coapp_yes}}> YES
+                </div></td>
+            </tr>
+            <tr>
+                <td>Other: {{other_insurer_name}}</td>
+                <td>{{other_product}}</td>
+                <td>{{other_period}}</td>
+                <td>{{other_premium}}</td>
+                <td><div class="checkbox-group">
+                    <input type="checkbox" {{other_app_no}}> NO
+                    <input type="checkbox" {{other_app_yes}}> YES
+                </div></td>
+                <td><div class="checkbox-group">
+                    <input type="checkbox" {{other_coapp_no}}> NO
+                    <input type="checkbox" {{other_coapp_yes}}> YES
+                </div></td>
+            </tr>
+            <tr>
+                <td colspan="3" style="text-align:right;"><b>Total (Rs)</b></td>
+                <td><b>{{total_premium}}</b></td>
+                <td colspan="2"></td>
+            </tr>
+        </tbody>
+    </table>
+
+<div class="consent-section">
+    <p>
+        I/We, on my/our own volition, opt for only the insurance product(s)
+        marked <strong>"YES"</strong> above, after considering their merits,
+        suitability and appropriateness for my/our requirements. I/We confirm
+        that no product has been made compulsory or bundled with the loan.
+        I/We also confirm that the information and documents required for
+        applicable KYC and AML compliance have been/will be provided as
+        required by the insurer and applicable law.
+    </p>
+    <p>
+        For each product marked <strong>"YES"</strong>, I/we authorise CIFCL
+        to forward the relevant proposal and required information to the
+        respective insurer for processing. I/We understand that issuance of
+        the policy and settlement of any claim are subject to the insurer's
+        decision and the applicable policy terms.
+    </p>
+    <p>
+        I/We am/are aware that mere consent/signing the proposal form does
+        not guarantee issuance of the insurance policy/ies opted herein.
+        If any proposal is not accepted or the corresponding policy is not
+        issued by the insurer(s), the premium refunded by the insurer(s),
+        where financed under the loan, shall be adjusted by CIFCL against
+        the amounts payable under the aforesaid loan account and the same
+        shall be intimated to me/us.
+    </p>
+    <p>
+        I/We agree and understand that in the event of any claim under a
+        group policy in which CIFCL is the master policyholder/beneficiary
+        (excluding hospital cash &amp; critical illness), the claim amount will
+        be paid directly to CIFCL and appropriated towards the amounts
+        outstanding under the finance facility, and the balance, if any,
+        shall be paid to me/us or my/our nominee/legal heir(s), as applicable.
+        On realisation of the entire amounts payable under the finance
+        facility, CIFCL will release the no due certificate and security
+        related documents, if any.
+    </p>
+
+    <h4>Consent for financing/payment of premium (As applicable):</h4>
+    <div class="premium-consent">
+        <span>
+            <input type="checkbox" {{premium_consent_checked}}> I/We expressly authorise CIFCL to pay the total premium of
+            Rs. <span class="line long">{{total_premium}}</span>
+            (including tax as stated in the table above) for only the
+            insurance product(s) marked <strong>"YES"</strong> above to the
+            respective insurer(s) on my/our behalf and to include/debit such
+            amount from the sanctioned loan facility. I/We understand that,
+            where a premium forms part of the loan, applicable interest and
+            charges may be payable on that amount in accordance with the
+            loan documents.
+        </span>
+    </div>
+
+    <p>
+        I/We understand that CIFCL will send me/us an acknowledgement of
+        this application with a contact number for queries and, upon issuance,
+        a copy of the policy/certificate of insurance and its Terms and
+        Conditions. I/We may cancel any policy within the free-look period
+        as per its terms and conditions and receive a refund, subject to
+        applicable insurer rules and deductions. I/We may raise any query or
+        complaint, including on mis-selling, through CIFCL's customer
+        care/grievance redressal mechanism.
+    </p>
+</div>
+
+    <table class="footer-sign">
+        <tr>
+            <td width="50%">
+                <strong>Applicant Signature / Thumb Impression</strong>
+                <div class="signature-box">
+                    {{#if page-settings.show_footer}}For {{For_Applicant_Value}}<br><br>{{/if}}
+                    Name: {{applicant_name}}<br><br>
+                    Signature: ______________________
+                </div>
+            </td>
+            <td width="50%">
+                <strong>Co-Applicant Signature / Thumb Impression</strong>
+                <div class="signature-box">
+                    Name: {{co_applicant_names}}<br><br>
+                    Signature: ______________________
+                </div>
+            </td>
+        </tr>
+    </table>
+
+</div>
+</body>
+</html>
