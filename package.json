@@ -5,25 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Insurance Consent Form</title>
 <style>
-body{font-family:Arial,sans-serif;font-size:11px;margin:15px;color:#000;}
+@page{size:A4;margin:10mm;}
+*{box-sizing:border-box;}
+body{font-family:Arial,sans-serif;font-size:11px;margin:0;padding:0;color:#000;}
+.container{width:100%;max-width:190mm;margin:0 auto;}
 .title{text-align:center;font-weight:bold;font-size:16px;padding:10px;}
 .address{padding:5px 10px;line-height:1.4;}
-table{width:100%;border-collapse:collapse;}
-table td,table th{border:1px solid #000;padding:4px;vertical-align:top;}
-th{background:#f2f2f2;text-align:center;}
+table{width:100%;border-collapse:collapse;table-layout:fixed;}
+table td,table th{border:1px solid #000;padding:4px;vertical-align:top;word-wrap:break-word;overflow-wrap:break-word;}
+th{background:#f2f2f2;text-align:center;font-size:10px;}
+.ins-table td{font-size:10px;}
+.sel{white-space:nowrap;}
+.sel input{width:10px;height:10px;margin:0 2px 0 0;vertical-align:middle;}
+.sel span{margin-right:6px;vertical-align:middle;}
 .section{padding:8px;line-height:1.5;text-align:justify;}
-.checkbox-group{display:flex;gap:10px;align-items:center;}
-.footer-sign{width:100%;}
 .footer-sign td{height:90px;}
 .signature-box{margin-top:40px;}
 .small-text{font-size:10px;}
-.consent-section{font-family:Arial,sans-serif;font-size:12px;line-height:1.35;color:#000;}
+.consent-section{font-size:12px;line-height:1.35;}
 .consent-section p{margin:4px 0;text-align:justify;}
 .consent-section h4{margin:10px 0 6px;font-size:13px;}
-.premium-consent{display:flex;align-items:flex-start;gap:5px;}
-.premium-consent input[type="checkbox"]{width:10px;height:10px;margin-top:2px;}
-.line{display:inline-block;border-bottom:1px solid #000;height:14px;vertical-align:middle;}
-.line.long{min-width:180px;text-align:center;}
+.premium-consent input[type="checkbox"]{width:10px;height:10px;margin:0 4px 0 0;vertical-align:middle;}
+.premium-consent{text-align:justify;}
+.line{display:inline-block;border-bottom:1px solid #000;min-width:120px;text-align:center;}
 </style>
 </head>
 <body>
@@ -78,7 +82,15 @@ th{background:#f2f2f2;text-align:center;}
         be treated as not opted:
     </div>
 
-    <table>
+    <table class="ins-table">
+        <colgroup>
+            <col style="width:24%">
+            <col style="width:16%">
+            <col style="width:11%">
+            <col style="width:13%">
+            <col style="width:18%">
+            <col style="width:18%">
+        </colgroup>
         <thead>
             <tr>
                 <th>Name of Insurer</th>
@@ -95,70 +107,40 @@ th{background:#f2f2f2;text-align:center;}
                 <td>Life Insurance</td>
                 <td></td>
                 <td></td>
-                <td><div class="checkbox-group">
-                    <input type="checkbox" {{hdfc_app_no}}> NO
-                    <input type="checkbox" {{hdfc_app_yes}}> YES
-                </div></td>
-                <td><div class="checkbox-group">
-                    <input type="checkbox" {{hdfc_coapp_no}}> NO
-                    <input type="checkbox" {{hdfc_coapp_yes}}> YES
-                </div></td>
+                <td class="sel"><input type="checkbox" {{hdfc_app_no}}><span>NO</span><input type="checkbox" {{hdfc_app_yes}}><span>YES</span></td>
+                <td class="sel"><input type="checkbox" {{hdfc_coapp_no}}><span>NO</span><input type="checkbox" {{hdfc_coapp_yes}}><span>YES</span></td>
             </tr>
             <tr>
                 <td>Cholamandalam MS General Insurance Co. Ltd</td>
                 <td>Personal Accident Cover</td>
                 <td></td>
                 <td></td>
-                <td><div class="checkbox-group">
-                    <input type="checkbox" {{chola_app_no}}> NO
-                    <input type="checkbox" {{chola_app_yes}}> YES
-                </div></td>
-                <td><div class="checkbox-group">
-                    <input type="checkbox" {{chola_coapp_no}}> NO
-                    <input type="checkbox" {{chola_coapp_yes}}> YES
-                </div></td>
+                <td class="sel"><input type="checkbox" {{chola_app_no}}><span>NO</span><input type="checkbox" {{chola_app_yes}}><span>YES</span></td>
+                <td class="sel"><input type="checkbox" {{chola_coapp_no}}><span>NO</span><input type="checkbox" {{chola_coapp_yes}}><span>YES</span></td>
             </tr>
             <tr>
                 <td>Bajaj General Insurance Company Ltd</td>
                 <td>Personal Accident Cover</td>
                 <td></td>
                 <td></td>
-                <td><div class="checkbox-group">
-                    <input type="checkbox" {{bajajgen_app_no}}> NO
-                    <input type="checkbox" {{bajajgen_app_yes}}> YES
-                </div></td>
-                <td><div class="checkbox-group">
-                    <input type="checkbox" {{bajajgen_coapp_no}}> NO
-                    <input type="checkbox" {{bajajgen_coapp_yes}}> YES
-                </div></td>
+                <td class="sel"><input type="checkbox" {{bajajgen_app_no}}><span>NO</span><input type="checkbox" {{bajajgen_app_yes}}><span>YES</span></td>
+                <td class="sel"><input type="checkbox" {{bajajgen_coapp_no}}><span>NO</span><input type="checkbox" {{bajajgen_coapp_yes}}><span>YES</span></td>
             </tr>
             <tr>
                 <td>Bajaj Life Insurance Company Ltd</td>
                 <td>Life Insurance</td>
                 <td></td>
                 <td></td>
-                <td><div class="checkbox-group">
-                    <input type="checkbox" {{bajajlife_app_no}}> NO
-                    <input type="checkbox" {{bajajlife_app_yes}}> YES
-                </div></td>
-                <td><div class="checkbox-group">
-                    <input type="checkbox" {{bajajlife_coapp_no}}> NO
-                    <input type="checkbox" {{bajajlife_coapp_yes}}> YES
-                </div></td>
+                <td class="sel"><input type="checkbox" {{bajajlife_app_no}}><span>NO</span><input type="checkbox" {{bajajlife_app_yes}}><span>YES</span></td>
+                <td class="sel"><input type="checkbox" {{bajajlife_coapp_no}}><span>NO</span><input type="checkbox" {{bajajlife_coapp_yes}}><span>YES</span></td>
             </tr>
             <tr>
                 <td>Other: {{other_insurer_name}}</td>
                 <td>{{other_product}}</td>
                 <td></td>
                 <td></td>
-                <td><div class="checkbox-group">
-                    <input type="checkbox" {{other_app_no}}> NO
-                    <input type="checkbox" {{other_app_yes}}> YES
-                </div></td>
-                <td><div class="checkbox-group">
-                    <input type="checkbox" {{other_coapp_no}}> NO
-                    <input type="checkbox" {{other_coapp_yes}}> YES
-                </div></td>
+                <td class="sel"><input type="checkbox" {{other_app_no}}><span>NO</span><input type="checkbox" {{other_app_yes}}><span>YES</span></td>
+                <td class="sel"><input type="checkbox" {{other_coapp_no}}><span>NO</span><input type="checkbox" {{other_coapp_yes}}><span>YES</span></td>
             </tr>
             <tr>
                 <td colspan="3" style="text-align:right;"><b>Total (Rs)</b></td>
@@ -210,7 +192,7 @@ th{background:#f2f2f2;text-align:center;}
     <div class="premium-consent">
         <span>
             <input type="checkbox" {{premium_consent_checked}}> I/We expressly authorise CIFCL to pay the total premium of
-            Rs. <span class="line long">{{total_premium}}</span>
+            Rs. <span class="line">{{total_premium}}</span>
             (including tax as stated in the table above) for only the
             insurance product(s) marked <strong>"YES"</strong> above to the
             respective insurer(s) on my/our behalf and to include/debit such
