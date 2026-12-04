@@ -1,3 +1,139 @@
+
+
+
+	else if(template_id == "Insurance Template")
+	{
+		// Insurance START - CTLZ-79346 Revised Insurance declaration letter
+		Applicant_data = zoho.crm.getRelatedRecords("Contacts","Accounts",loan_application_id);
+		Insurance_data = zoho.crm.searchRecords("Post_Sanction","(Loan_Application:equals:" + loan_application_id + ")");
+		Ins_rec = Insurance_data.get(0);
+		E_SIGN_PAYLOAD = Map();
+		E_SIGN_PAYLOAD.put("templateId",get_config_module.get(0).get("Value"));
+		E_SIGN_PAYLOAD.put("date",zoho.currentdate);
+		E_SIGN_PAYLOAD.put("loan_application_number",get_loan_application.get("Loan_Application_No"));
+		E_SIGN_PAYLOAD.put("applicant_name",get_loan_application.get("Name1"));
+		// Applicant / Co-applicant names
+		full_name = "";
+		co_app_name_list = List();
+		for each  applicant_data in Applicant_data
+		{
+			if(applicant_data.get("Applicants_Type") == "Co-applicant")
+			{
+				co_app_name_list.add(applicant_data.get("Applicant_Name"));
+			}
+			else if(applicant_data.get("Applicants_Type") == "Applicant")
+			{
+				full_name = ifnull(applicant_data.get("Full_Name"),"");
+				full_name = if(applicant_data.get("Constitution_Type") == "Sole Proprietor" && applicant_data.get("Applicant_Sub_Loan_Type") == "BL Non Individual",applicant_data.get("Entity_Name"),full_name);
+			}
+		}
+		E_SIGN_PAYLOAD.put("co_applicant_names",if(co_app_name_list.size() > 0,co_app_name_list.toString(", "),"-"));
+		// Default every row to NO
+		row_keys = {"hdfc","chola","bajajgen","bajajlife","other"};
+		for each  rk in row_keys
+		{
+			E_SIGN_PAYLOAD.put(rk + "_app_yes","");
+			E_SIGN_PAYLOAD.put(rk + "_app_no","checked");
+			E_SIGN_PAYLOAD.put(rk + "_coapp_yes","");
+			E_SIGN_PAYLOAD.put(rk + "_coapp_no","checked");
+		}
+		E_SIGN_PAYLOAD.put("other_insurer_name","");
+		E_SIGN_PAYLOAD.put("other_product","");
+		// Life insurance selection - Applicant / Co-applicant / Joint
+		is_bl_non_sole = get_loan_application.get("Loan_Product_Type") == "Business Loan" && get_loan_application.get("Type_of_Employement") == "Non Sole Proprietor";
+		joint_flag = ifnull(Ins_rec.get("Joint_Life_insurance"),"No");
+		life_app = false;
+		life_coapp = false;
+		life_premium = ifnull(Ins_rec.get("Premium_Credit"),0).toDecimal();
+		if(is_bl_non_sole)
+		{
+			life_coapp = true;
+		}
+		else if(joint_flag == "No")
+		{
+			type_of_app = "Applicant";
+			prim_holder = Ins_rec.get("Primary_Insurance_Policy_Holder");
+			if(prim_holder != null)
+			{
+				for each  applicant_data in Applicant_data
+				{
+					if(applicant_data.get("id") == prim_holder.get("id"))
+					{
+						type_of_app = applicant_data.get("Applicants_Type");
+					}
+				}
+			}
+			life_app = type_of_app == "Applicant";
+			life_coapp = !life_app;
+		}
+		else
+		{
+			life_app = true;
+			life_coapp = true;
+			life_premium = ifnull(Ins_rec.get("Life_Insurance_Premium_Primary_applicant"),0).toDecimal() + ifnull(Ins_rec.get("Life_Insurance_Premium_Co_applicant"),0).toDecimal();
+		}
+		// Additional insurance (Chola MS / BAGIC) selection
+		add_selected = ifnull(Ins_rec.get("Additional_Insurer"),"") != "" && (ifnull(Ins_rec.get("Chola_MS_Sum_Assured_Credit"),0).toDecimal() > 0 || ifnull(Ins_rec.get("Additional_Premium"),0).toDecimal() > 0);
+		add_premium = ifnull(Ins_rec.get("Additional_Premium"),0).toDecimal();
+		// Insurer 1 = Life, Insurer 2 = Additional (PA)
+		opted = List();
+		opted.add({"name":ifnull(Ins_rec.get("Insurer"),""),"kind":"life","app":life_app,"coapp":life_coapp,"premium":life_premium});
+		opted.add({"name":ifnull(Ins_rec.get("Additional_Insurer"),""),"kind":"additional","app":add_selected && !is_bl_non_sole,"coapp":add_selected && is_bl_non_sole,"premium":add_premium});
+		total_premium = 0;
+		for each  ins in opted
+		{
+			ins_name = ins.get("name");
+			if(ins_name == "" || (!ins.get("app") && !ins.get("coapp")))
+			{
+				continue;
+			}
+			up = ins_name.toUpperCase();
+			if(up.contains("HDFC"))
+			{
+				rk = "hdfc";
+			}
+			else if(up.contains("CHOLA"))
+			{
+				rk = "chola";
+			}
+			else if(up.contains("BAJAJ"))
+			{
+				rk = if(ins.get("kind") == "life","bajajlife","bajajgen");
+			}
+			else
+			{
+				rk = "other";
+				E_SIGN_PAYLOAD.put("other_insurer_name",ins_name);
+				E_SIGN_PAYLOAD.put("other_product",if(ins.get("kind") == "life","Life Insurance","Personal Accident Cover"));
+			}
+			if(ins.get("app"))
+			{
+				E_SIGN_PAYLOAD.put(rk + "_app_yes","checked");
+				E_SIGN_PAYLOAD.put(rk + "_app_no","");
+			}
+			if(ins.get("coapp"))
+			{
+				E_SIGN_PAYLOAD.put(rk + "_coapp_yes","checked");
+				E_SIGN_PAYLOAD.put(rk + "_coapp_no","");
+			}
+			total_premium = total_premium + ins.get("premium");
+		}
+		E_SIGN_PAYLOAD.put("total_premium",if(total_premium > 0,total_premium,""));
+		E_SIGN_PAYLOAD.put("premium_consent_checked",if(total_premium > 0,"checked",""));
+		// Insurance END
+		page_settings = Map();
+		productFlag = if(get_loan_application.get("Loan_Product_Type").equalsIgnoreCase("Business Loan"),true,false);
+		Sub_Loan_Type = ifnull(get_loan_application.get("Sub_Loan_Type"),"");
+		forFlag = if(Sub_Loan_Type.equalsIgnoreCase("BL SENP Individual") && get_loan_application.get("Constitution_Type").equalsIgnoreCase("Sole Proprietor"),false,true);
+		page_settings.put("show_footer",productFlag && forFlag);
+		E_SIGN_PAYLOAD.put("page-settings",page_settings);
+		E_SIGN_PAYLOAD.put("For_Applicant_Value",full_name);
+		info E_SIGN_PAYLOAD;
+	}
+
+
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
