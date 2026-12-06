@@ -21,9 +21,12 @@
     .section { line-height: 1.5; text-align: justify; }
     @page { size: A4; margin: 10mm; }
     .sign-block { page-break-inside: avoid; }
-    .sign-row { width: 100%; margin-top: 0; table-layout: fixed; }
-    .sign-row td { border: none; width: 33%; padding: 80px 4px 0 4px; font-size: 12px; text-align: left; }
-    .footer-label { font-size: 10px; margin-top: 10px; height: 14px; overflow: hidden; }
+    .sign-table { margin-top: 8px; }
+    .sign-table td { width: 50%; font-size: 12px; padding: 4px 6px; vertical-align: top; }
+    .sign-table .sh td { height: 24px; font-weight: bold; }
+    .sign-table .sn td { height: 38px; }
+    .sign-table .fx { height: 30px; overflow: hidden; line-height: 15px; }
+    .sign-table .ss td { height: 44px; }
     .small-text { font-size: 10px; }
     .consent-section { font-size: 12px; line-height: 1.35; }
     .consent-section p { margin: 4px 0; text-align: justify; }
@@ -220,51 +223,52 @@
     </div>
 
     <div class="sign-block">
-      <div class="footer-label">{{#if page-settings.show_footer}}For {{For_Applicant_Value}}{{/if}}</div>
-      <table class="sign-row">
-        <tr>
-          <td>
-            {{#if applicant_name}}
-              <div>{{applicant_name}}</div>
-              <div style="font-weight:bold">{{insurer1_type}}</div>
-            {{/if}}
-          </td>
-          <td>
-            {{#if co_applicant1_name}}
-              <div>{{co_applicant1_name}}</div>
-              <div style="font-weight:bold">{{insurer2_type}}</div>
-            {{/if}}
-          </td>
-          <td>
-            {{#if co_applicant2_name}}
-              <div>{{co_applicant2_name}}</div>
-              <div style="font-weight:bold">{{insurer3_type}}</div>
-            {{/if}}
-          </td>
+      <table class="sign-table">
+        <tr class="sh">
+          <td>Applicant signature / thumb impression</td>
+          <td>Co-Applicant signature / thumb impression</td>
+        </tr>
+        <tr class="sn">
+          <td><div class="fx">Name: {{applicant_name}}{{#if page-settings.show_footer}} (For {{For_Applicant_Value}}){{/if}}</div></td>
+          <td><div class="fx">Name: {{co_applicant1_name}}</div></td>
+        </tr>
+        <tr class="ss">
+          <td>Signature:</td>
+          <td>Signature:</td>
         </tr>
       </table>
-      <table class="sign-row">
-        <tr>
-          <td>
-            {{#if co_applicant3_name}}
-              <div>{{co_applicant3_name}}</div>
-              <div style="font-weight:bold">{{insurer4_type}}</div>
-            {{/if}}
-          </td>
-          <td>
-            {{#if co_applicant4_name}}
-              <div>{{co_applicant4_name}}</div>
-              <div style="font-weight:bold">{{insurer5_type}}</div>
-            {{/if}}
-          </td>
-          <td>
-            {{#if co_applicant5_name}}
-              <div>{{co_applicant5_name}}</div>
-              <div style="font-weight:bold">{{insurer6_type}}</div>
-            {{/if}}
-          </td>
+      {{#if co_applicant2_name}}
+      <table class="sign-table">
+        <tr class="sh">
+          <td>Co-Applicant 2 signature / thumb impression</td>
+          <td>{{#if co_applicant3_name}}Co-Applicant 3 signature / thumb impression{{/if}}</td>
+        </tr>
+        <tr class="sn">
+          <td><div class="fx">Name: {{co_applicant2_name}}</div></td>
+          <td><div class="fx">{{#if co_applicant3_name}}Name: {{co_applicant3_name}}{{/if}}</div></td>
+        </tr>
+        <tr class="ss">
+          <td>Signature:</td>
+          <td>{{#if co_applicant3_name}}Signature:{{/if}}</td>
         </tr>
       </table>
+      {{/if}}
+      {{#if co_applicant4_name}}
+      <table class="sign-table">
+        <tr class="sh">
+          <td>Co-Applicant 4 signature / thumb impression</td>
+          <td>{{#if co_applicant5_name}}Co-Applicant 5 signature / thumb impression{{/if}}</td>
+        </tr>
+        <tr class="sn">
+          <td><div class="fx">Name: {{co_applicant4_name}}</div></td>
+          <td><div class="fx">{{#if co_applicant5_name}}Name: {{co_applicant5_name}}{{/if}}</div></td>
+        </tr>
+        <tr class="ss">
+          <td>Signature:</td>
+          <td>{{#if co_applicant5_name}}Signature:{{/if}}</td>
+        </tr>
+      </table>
+      {{/if}}
     </div>
 
   </div>
