@@ -6,127 +6,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Insurance Consent Form</title>
   <style>
-  
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: Arial, sans-serif;
-      font-size: 11px;
-      margin: 0;
-      padding: 0;
-      color: #000;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 190mm;
-      margin: 0 auto;
-    }
-
-    .title {
-      text-align: center;
-      font-weight: bold;
-      font-size: 16px;
-      padding: 10px;
-    }
-
-    .address {
-      line-height: 1.4;
-    }
-
-    table {
-      width: 100%;
-      margin-top : 10px;
-      border-collapse: collapse;
-      table-layout: fixed;
-    }
-
-    table td,
-    table th {
-      border: 1px solid #000;
-      padding: 4px;
-      vertical-align: top;
-      word-wrap: break-word;
-      overflow-wrap: break-word;
-    }
-
-    th {
-      background: #f2f2f2;
-      text-align: center;
-      font-size: 10px;
-    }
-
-    .ins-table td {
-      font-size: 10px;
-    }
-
-    .sel {
-      white-space: nowrap;
-    }
-
-    .sel input {
-      width: 10px;
-      height: 10px;
-      margin: 0 2px 0 0;
-      vertical-align: middle;
-    }
-
-    .sel span {
-      margin-right: 6px;
-      vertical-align: middle;
-    }
-
-    .section {
-      line-height: 1.5;
-      text-align: justify;
-    }
-
-    .footer-sign td {
-      height: 90px;
-    }
-
-    .signature-box {
-      margin-top: 40px;
-    }
-
-    .small-text {
-      font-size: 10px;
-    }
-
-    .consent-section {
-      font-size: 12px;
-      line-height: 1.35;
-    }
-
-    .consent-section p {
-      margin: 4px 0;
-      text-align: justify;
-    }
-
-    .consent-section h4 {
-      margin: 10px 0 6px;
-      font-size: 13px;
-    }
-
-    .premium-consent input[type="checkbox"] {
-      width: 10px;
-      height: 10px;
-      margin: 0 4px 0 0;
-      vertical-align: middle;
-    }
-
-    .premium-consent {
-      text-align: justify;
-    }
-
-    .line {
-      display: inline-block;
-      border-bottom: 1px solid #000;
-      min-width: 120px;
-      text-align: center;
-    }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; font-size: 11px; margin: 0; padding: 0; color: #000; }
+    .container { width: 100%; max-width: 190mm; margin: 0 auto; }
+    .title { text-align: center; font-weight: bold; font-size: 16px; padding: 10px; }
+    .address { line-height: 1.4; }
+    table { width: 100%; margin-top: 10px; border-collapse: collapse; table-layout: fixed; }
+    table td, table th { border: 1px solid #000; padding: 4px; vertical-align: top; word-wrap: break-word; overflow-wrap: break-word; }
+    th { background: #f2f2f2; text-align: center; font-size: 10px; }
+    .ins-table td { font-size: 10px; }
+    .sel { white-space: nowrap; }
+    .sel input { width: 10px; height: 10px; margin: 0 2px 0 0; vertical-align: middle; }
+    .sel span { margin-right: 6px; vertical-align: middle; }
+    .section { line-height: 1.5; text-align: justify; }
+    @page { size: A4; margin: 10mm; }
+    .sign-block { page-break-inside: avoid; }
+    .sign-row { width: 100%; margin-top: 0; table-layout: fixed; }
+    .sign-row td { border: none; width: 33%; padding: 80px 4px 0 4px; font-size: 12px; text-align: left; }
+    .footer-label { font-size: 10px; margin-top: 10px; height: 14px; overflow: hidden; }
+    .small-text { font-size: 10px; }
+    .consent-section { font-size: 12px; line-height: 1.35; }
+    .consent-section p { margin: 4px 0; text-align: justify; }
+    .consent-section h4 { margin: 10px 0 6px; font-size: 13px; }
+    .premium-consent input[type="checkbox"] { width: 10px; height: 10px; margin: 0 4px 0 0; vertical-align: middle; }
+    .premium-consent { text-align: justify; }
+    .line { display: inline-block; border-bottom: 1px solid #000; min-width: 120px; text-align: center; }
   </style>
 </head>
 
@@ -207,50 +111,40 @@
           <td>Life Insurance</td>
           <td></td>
           <td></td>
-          <td class="sel"><input type="checkbox" {{hdfc_app_no}}><span>NO</span><input type="checkbox"
-              {{hdfc_app_yes}}><span>YES</span></td>
-          <td class="sel"><input type="checkbox" {{hdfc_coapp_no}}><span>NO</span><input type="checkbox"
-              {{hdfc_coapp_yes}}><span>YES</span></td>
+          <td class="sel"><input type="checkbox" {{hdfc_app_no}}><span>NO</span><input type="checkbox" {{hdfc_app_yes}}><span>YES</span></td>
+          <td class="sel"><input type="checkbox" {{hdfc_coapp_no}}><span>NO</span><input type="checkbox" {{hdfc_coapp_yes}}><span>YES</span></td>
         </tr>
         <tr>
           <td>Cholamandalam MS General Insurance Co. Ltd</td>
           <td>Personal Accident Cover</td>
           <td></td>
           <td></td>
-          <td class="sel"><input type="checkbox" {{chola_app_no}}><span>NO</span><input type="checkbox"
-              {{chola_app_yes}}><span>YES</span></td>
-          <td class="sel"><input type="checkbox" {{chola_coapp_no}}><span>NO</span><input type="checkbox"
-              {{chola_coapp_yes}}><span>YES</span></td>
+          <td class="sel"><input type="checkbox" {{chola_app_no}}><span>NO</span><input type="checkbox" {{chola_app_yes}}><span>YES</span></td>
+          <td class="sel"><input type="checkbox" {{chola_coapp_no}}><span>NO</span><input type="checkbox" {{chola_coapp_yes}}><span>YES</span></td>
         </tr>
         <tr>
           <td>Bajaj General Insurance Company Ltd</td>
           <td>Personal Accident Cover</td>
           <td></td>
           <td></td>
-          <td class="sel"><input type="checkbox" {{bajajgen_app_no}}><span>NO</span><input type="checkbox"
-              {{bajajgen_app_yes}}><span>YES</span></td>
-          <td class="sel"><input type="checkbox" {{bajajgen_coapp_no}}><span>NO</span><input type="checkbox"
-              {{bajajgen_coapp_yes}}><span>YES</span></td>
+          <td class="sel"><input type="checkbox" {{bajajgen_app_no}}><span>NO</span><input type="checkbox" {{bajajgen_app_yes}}><span>YES</span></td>
+          <td class="sel"><input type="checkbox" {{bajajgen_coapp_no}}><span>NO</span><input type="checkbox" {{bajajgen_coapp_yes}}><span>YES</span></td>
         </tr>
         <tr>
           <td>Bajaj Life Insurance Company Ltd</td>
           <td>Life Insurance</td>
           <td></td>
           <td></td>
-          <td class="sel"><input type="checkbox" {{bajajlife_app_no}}><span>NO</span><input type="checkbox"
-              {{bajajlife_app_yes}}><span>YES</span></td>
-          <td class="sel"><input type="checkbox" {{bajajlife_coapp_no}}><span>NO</span><input type="checkbox"
-              {{bajajlife_coapp_yes}}><span>YES</span></td>
+          <td class="sel"><input type="checkbox" {{bajajlife_app_no}}><span>NO</span><input type="checkbox" {{bajajlife_app_yes}}><span>YES</span></td>
+          <td class="sel"><input type="checkbox" {{bajajlife_coapp_no}}><span>NO</span><input type="checkbox" {{bajajlife_coapp_yes}}><span>YES</span></td>
         </tr>
         <tr>
           <td>Other: {{other_insurer_name}}</td>
           <td>{{other_product}}</td>
           <td></td>
           <td></td>
-          <td class="sel"><input type="checkbox" {{other_app_no}}><span>NO</span><input type="checkbox"
-              {{other_app_yes}}><span>YES</span></td>
-          <td class="sel"><input type="checkbox" {{other_coapp_no}}><span>NO</span><input type="checkbox"
-              {{other_coapp_yes}}><span>YES</span></td>
+          <td class="sel"><input type="checkbox" {{other_app_no}}><span>NO</span><input type="checkbox" {{other_app_yes}}><span>YES</span></td>
+          <td class="sel"><input type="checkbox" {{other_coapp_no}}><span>NO</span><input type="checkbox" {{other_coapp_yes}}><span>YES</span></td>
         </tr>
         <tr>
           <td colspan="3" style="text-align:right;"><b>Total (Rs)</b></td>
@@ -325,24 +219,53 @@
       </p>
     </div>
 
-    <table class="footer-sign">
-      <tr>
-        <td width="50%">
-          <strong>Applicant Signature / Thumb Impression</strong>
-          <div class="signature-box">
-            Name: {{applicant_name}}<br><br>
-            Signature: 
-          </div>
-        </td>
-        <td width="50%">
-          <strong>Co-Applicant Signature / Thumb Impression</strong>
-          <div class="signature-box">
-            Name: {{co_applicant_names}}<br><br>
-            Signature: 
-          </div>
-        </td>
-      </tr>
-    </table>
+    <div class="sign-block">
+      <div class="footer-label">{{#if page-settings.show_footer}}For {{For_Applicant_Value}}{{/if}}</div>
+      <table class="sign-row">
+        <tr>
+          <td>
+            {{#if applicant_name}}
+              <div>{{applicant_name}}</div>
+              <div style="font-weight:bold">{{insurer1_type}}</div>
+            {{/if}}
+          </td>
+          <td>
+            {{#if co_applicant1_name}}
+              <div>{{co_applicant1_name}}</div>
+              <div style="font-weight:bold">{{insurer2_type}}</div>
+            {{/if}}
+          </td>
+          <td>
+            {{#if co_applicant2_name}}
+              <div>{{co_applicant2_name}}</div>
+              <div style="font-weight:bold">{{insurer3_type}}</div>
+            {{/if}}
+          </td>
+        </tr>
+      </table>
+      <table class="sign-row">
+        <tr>
+          <td>
+            {{#if co_applicant3_name}}
+              <div>{{co_applicant3_name}}</div>
+              <div style="font-weight:bold">{{insurer4_type}}</div>
+            {{/if}}
+          </td>
+          <td>
+            {{#if co_applicant4_name}}
+              <div>{{co_applicant4_name}}</div>
+              <div style="font-weight:bold">{{insurer5_type}}</div>
+            {{/if}}
+          </td>
+          <td>
+            {{#if co_applicant5_name}}
+              <div>{{co_applicant5_name}}</div>
+              <div style="font-weight:bold">{{insurer6_type}}</div>
+            {{/if}}
+          </td>
+        </tr>
+      </table>
+    </div>
 
   </div>
 </body>
