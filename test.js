@@ -1,12 +1,13 @@
 string standalone.Vital_hardstop_QDE(Map param_map,String triggered_from)
 {
-// param_map = {"loan_application_id":564888009350842096};
-// triggered_from = "credit_journey";
 
 info triggered_from;
 info param_map;
 
 loan_id = param_map.get("loan_application_id");
+acc      = zoho.crm.getRecordById("Accounts", loan_id);
+contacts = zoho.crm.getRelatedRecords("Contacts", "Accounts", loan_id);
+
 logger_map = Map();
 return_data = Map();
 return_data.put("code","error");
@@ -15,10 +16,9 @@ error_message = "Success";
 /// stage - in_principle_eligiblity
 if(triggered_from == "in_principle_eligiblity")
 {
-	acc = zoho.crm.getRecordById("Accounts",param_map.get("loan_application_id"));
 	info acc.get("Pincode_Value");
 	info acc.get("Branch_Name") != "";
-	//     info acc ;
+
 	//checking for the sourcing Pincode
 	try 
 	{
@@ -52,7 +52,7 @@ if(triggered_from == "in_principle_eligiblity")
 			{
 				for each  scoreLog in resp.get("data")
 				{
-					// 					info scoreLog;
+					// info scoreLog;
 					responce = scoreLog.get("Response").toMap();
 					info responce;
 					if(responce.get("finalRejectStatus") == "Y")
@@ -134,110 +134,67 @@ if(triggered_from == "in_principle_eligiblity")
 /// stage - credit_journey
 else if(triggered_from == "credit_journey")
 {
-	// Aadhar linked and matched
-	acc = zoho.crm.getRecordById("Accounts",param_map.get("loan_application_id"));
-	contacts = zoho.crm.getRelatedRecords("Contacts","Accounts",param_map.get("loan_application_id"));
-
-	// Constitution - Type
-	for each  contact in contacts
+    // Aadhar linked and matched
+    try
 	{
-		exclude_states = {"ASSAM","MEGHALAYA","JAMMU AND KASHMIR","DELHI"};
-		type_of_applicant = contact.get("Applicants_Type");
-		is_Aadhar_linked = contact.get("Is_Aadhar_Linked");
-        states = acc.get("State").toUpperCase();
-		info acc.get("State");
-		Sivaranjani commented below
-		if(!exclude_states.contains(acc.get("State").toUpperCase()) && contact.get("Is_Aadhar_Linked") == "No")
+		exclude_states_states = {"ASSAM","MEGHALAYA","JAMMU AND KASHMIR"};
+		loan_state = ifnull(acc.get("State"),"").trim().toUpperCase();
+		// 
+		for each contact in contacts
 		{
-			// return_map.put("aadhar_link_validation",true);
-			error_message = "Case Cannot proceed further , Aadhar is not linked .";
-			return_data.put("app_no",acc.get("Loan_Application_No"));
-			return_data.put("app_stage","Credit Journey");
-			return_data.put("module","Loan Application");
-			return_data.put("message",error_message);
-			logger_map.put("response",return_data);
-			standalone.vital_api_logger(logger_map);
-			return error_message;
-			break;
-		}
+			applicant_type = ifnull(contact.get("Applicants_Type"), "");
+			constitution   = ifnull(contact.get("Constitution_Type1"), "");
 
-		if(contact.get("Aadhar_Matched") == "No")
-		{
-			error_message = "Aadhar mis-matched, Case can not be allowed to proceed further .";
-			return_data.put("app_no",acc.get("Loan_Application_No"));
-			return_data.put("app_stage","Credit Journey");
-			return_data.put("module","Loan Application");
-			return_data.put("message",error_message);
-			logger_map.put("response",return_data);
-			standalone.vital_api_logger(logger_map);
-			return error_message;
-			break;
+			// Aadhaar linked
+			if(!exclude_states_states.contains(loan_state) && contact.get("Is_Aadhar_Linked") == "No")
+			{
+				error_message = applicant_type + " - Aadhaar is not linked. Case cannot proceed further.";
+				break;
 			}
 
-			ApplicantEmploymentType = contact.get("Constitution_Type1");
-			type_of_applicant = contact.get("Applicants_Type");
-			aadhar_4_digit = ifnull(contact.get("Aadhar_Last_4_Digits"),contact.get("Mailing_State"));
-			// If NOT Non Sole Proprietor
-			if(ApplicantEmploymentType == "Sole Proprietor")
+			// Aadhaar matched
+			if(contact.get("Aadhar_Matched") == "No")
 			{
-				if(isNull(aadhar_4_digit))
+				error_message = applicant_type + " - Aadhaar mismatched. Case cannot proceed further.";
+				break;
+			}
+
+			// Sole Proprietor check  Aadhaar last 4 digit
+			if(constitution == "Sole Proprietor")
+			{
+				if(applicant_type == "Co-applicant")
 				{
-					info type_of_applicant;
-					error_message = type_of_applicant + "Case doesnt have Aadhar Last Four digits , Case cannot be allowed to proceed further";
-					return_data.put("app_no",acc.get("Loan_Application_No"));
-					return_data.put("app_stage","Credit Journey");
-					return_data.put("module","Applicant");
-					return_data.put("code","error");
-					return_data.put("message",error_message);
-					logger_map.put("response",return_data);
-					standalone.vital_api_logger(logger_map);
-					return error_message;
+					last_4_digits = ifnull(contact.get("Last_4_digit_aadhar"), "");
+				}
+				else
+				{
+					last_4_digits = ifnull(contact.get("Aadhar_Last_4_Digits"), "");
+				}
+
+				if(last_4_digits.trim() == "")
+				{
+					error_message = applicant_type + " - Aadhaar last 4 digits missing. Case cannot proceed further.";
 					break;
-					}
-					}
-			else
-			{
-				error_message = "Success";
-				info "it is a non sole proprietor ";
+				}
 			}
-
-			ApplicantEmploymentType = contact.get("Constitution_Type1");
-			type_of_applicant = contact.get("Applicants_Type");
-			Applicants_aadhar_number = "";
-			if (ApplicantEmploymentType == "Sole Proprietor")
-			{
-				for each con in contacts
-				{
-					typeofApplicant = con.get("Applicants_Type");
-					info typeofApplicant;
-					if (typeofApplicant == "Applicant")
-					{
-						Applicants_aadhar_number = con.get("Aadhar_Last_4_Digits");
-						}
-						else if (typeofApplicant == "Co-applicant")
-						{
-							Applicants_aadhar_number = con.get("Last_4_digit_aadhar");
-							}
-							if (Applicants_aadhar_number == "" || Applicants_aadhar_number == null)
-							{
-								error_message = typeofApplicant + " - Case doesn't have Aadhar Last 4 digits, cannot proceed further";
-								return_data.put("app_no", acc.get("Loan_Application_No"));
-								return_data.put("app_stage", "Credit Journey");
-								return_data.put("module", "Applicant");
-								return_data.put("code", "error");
-								return_data.put("message", error_message);
-								logger_map.put("response", return_data);
-								standalone.vital_api_logger(logger_map);
-								return error_message;
-								}
-								}
-			}
-			else
-			{
-				error_message = "Success";
-				info "it is a non sole proprietor ";
-			}
+		}
+		if(error_message != "")
+		{
+			return_data.put("app_no", acc.get("Loan_Application_No"));
+			return_data.put("app_stage", "Credit Journey");
+			return_data.put("module", "Applicant");
+			return_data.put("code", "error");
+			return_data.put("message", error_message);
+			logger_map.put("response", return_data);
+			standalone.vital_api_logger(logger_map);
+			return error_message;
+		}
 	}
+	catch(e)
+	{
+		info e;
+	}
+
 
 	// Min age - Max age
 	try 
@@ -403,7 +360,6 @@ else if(triggered_from == "credit_journey")
 	// fcurisk
 	try 
 	{
-		acc = zoho.crm.getRecordById("Accounts",loan_id);
 		pan_no = acc.get("Entity_PAN");
 		applicant_number = acc.get("Loan_Application_No");
 		query = "select Reject_Code,Relook_Status,PAN from Rejects where (PAN = '" + pan_no.toString().replaceAll("[/'\"]","") + "') order by Created_Time desc limit 0,200";
@@ -455,9 +411,6 @@ else if(triggered_from == "credit_journey")
 /// stage - QDE_save_and_Proceed
 else if(triggered_from == "QDE_save_and_Proceed")
 {
-	acc = zoho.crm.getRecordById("Accounts",param_map.get("loan_application_id"));
-	contacts = zoho.crm.getRelatedRecords("Contacts","Accounts",param_map.get("loan_application_id"));
-	info acc;
 	//aadhar 4 digit check for Applicant and co-applicant 
 	//Checking for the /aadhar 4 digit for  Applicant 
 	try 
