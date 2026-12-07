@@ -1556,3 +1556,177 @@ catch (e)
 	}
 }
 }
+
+
+
+////////////////////////  CSEL_PANPROFILE_RESPONSE_TRANS
+
+string standalone.CSEL_PANPROFILE_RESPONSE_TRANS(Map res, String aadhar_last_digit)
+{
+try 
+{
+	if(res.containsKey("result") && res.containsKey("statusCode"))
+	{
+		return res;
+	}
+	rawDob = ifnull(res.get("dateOfBirth"),"");
+	dob = if(rawDob != "",rawDob.toDate("dd-MM-yyyy").toString("yyyy-MM-dd"),"");
+	info dob;
+	isValid = ifnull(res.get("isValid"),false);
+	addr = ifnull(res.get("address"),Map());
+	oldAddr = {"buildingName":ifnull(addr.get("buildingName"),""),"city":ifnull(addr.get("city"),""),"country":ifnull(addr.get("country"),""),"locality":ifnull(addr.get("locality"),""),"pinCode":ifnull(addr.get("pinCode"),""),"state":ifnull(addr.get("state"),""),"streetName":ifnull(addr.get("streetName"),"")};
+	maskedAadhaar = ifnull(res.get("maskedAadhaarNumber"),"");
+	if(aadhar_last_digit != "" && aadhar_last_digit != null)
+	{
+		aadhar_last_digit = ifnull(aadhar_last_digit,"").right(2);
+	}
+	maskedAadhaar = ifnull(maskedAadhaar,"");
+	if(maskedAadhaar != "" && maskedAadhaar != null)
+	{
+		aadhaarLastTwo = if(maskedAadhaar.length() >= 2,maskedAadhaar.right(2),"");
+	}
+	else
+	{
+		aadhaarLastTwo = "";
+	}
+	if(aadhar_last_digit != "" && aadhaarLastTwo != "")
+	{
+		aadhaarMatch = aadhar_last_digit == aadhaarLastTwo;
+	}
+	else
+	{
+		aadhaarMatch = False;
+	}
+	info aadhaarMatch;
+	responce_body = {"api_name":"PAN_API","result":{"aadhaarLinked":ifnull(res.get("aadhaarLinked"),false),"aadhaarMatch":aadhaarMatch,"aadhaarMatchInfo":"","address":oldAddr,"dob":dob,"emailId":null,"firstName":ifnull(res.get("firstName"),res.get("lastName")),"gender":ifnull(res.get("gender"),"").toLowerCase(),"isDirector":false,"isSalaried":null,"isSoleProp":false,"issueDate":null,"lastName":ifnull(res.get("lastName"),""),"middleName":ifnull(res.get("middleName"),""),"mobileNo":"","name":ifnull(res.get("name"),""),"pan":ifnull(res.get("number"),""),"profileMatch":List(),"status":if(isValid,"Active",ifnull(res.get("panStatus"),""))}};
+	execution_status = "executed";
+	if(res.containKey("error"))
+	{
+		execution_status = "failed";
+		responce_body = {"error":res.get("error").get("message")};
+	}
+	resultMap = {"data":{"result":responce_body.get("result"),"signzy":res,"execution_path":{{"request":{},"api_name":"PAN_API","time_taken":7765,"response":{"response_headers":{},"response_body":responce_body.toString(),"response_time":1796210976256,"status":200}}},"statusCode":102,"execution_status":execution_status}};
+	return resultMap;
+}
+catch (error)
+{
+	info error;
+}
+return "";
+}
+
+
+/// NSCL FUCTION 
+
+string standalone.pan_nsdl(String loan_id,String pan_number,String full_name,String dob)
+{
+
+epochSeconds = (zoho.currenttime.toLong() / 1000).toLong();
+loanapp = zoho.crm.getRecordById("Accounts",id);
+pan_number = loanapp.get("Entity_PAN");
+dob = loanapp.get("Date_of_Birth");
+info dob;
+fullname = loanapp.get("Lead_First_Name") + " " + loanapp.get("Lead_Middle_Name") + " " + loanapp.get("Lead_Last_Name");
+header_data = Map();
+header_data.put("X-Origin","*.chola.murugappa.com");
+header_data.put("X-Authorization","9faahXdFAifuX+Wvbt4I07ZfStUQie+0MD2foy0wiCwxewtRVtWjSNoe8");
+header_data.put("X-Forwarded-For","10.9.100.110");
+header_data.put("Authorization","Bearer alJoWW1SbU1tUTBPRGRpTkRoak1HRXdNQV9SUzI1NiIsImFsZyI6IlJTMjU2In0.eyJzdWIiOiJhcGltYW5hZ2VyIiwiYXV0IjoiQVBQTElDQVRJT04iLCJhdWQiOiIzQmpaMFRSZGYwdlJoU2JyelNVZl83OVF0VThhIiwibmJmIjoxNzgxNjE1MjQ0LCJhenAiOiIzQmpaMFRSZGYwdlJoU2JyelNVZl83OVF0VThhIiwic2NvcGUiOiJkZWZhdWx0IiwiaXNzIjoiaHR0cHM6XC9cLzEwLjkuNDcuMzY6OTQ0NFwvb2F1dGgyXC90b2tlbiIsImV4cCI6MTgxMzE1MTI0NCwiaWF0IjoxNzgxNjE1MjQ0LCJqdGkiOiI2ZjllMTYyZS1lNmU4LTRjMjctYWFhOS0xMWM4Nzc1OTgzMWEifQ.BqDaKqN0wR85totmQa263O2m5wtgeuIfD6bC6lVQsJx_4ImCaQKohaUudpd_zzOLJYewBoXgVbVTbd2645_MDyzSbinOJ-x-wfJLFMObh1R7cqF_-YR56V4j9pXB23eVUvLqnBM2jgyBjY5-mRsLxQ-6c1jMnX5J0KgrsKO-0lcs7p8Stjers6PcjnVg8MpwmxbYow5-y2x7wp3yvRCz6yUdy6hWvuqleu2j5t8IjZFC11iZDn9JlAdfpw85d-8ZE7Q0IijYGS53UUdZBDxizRrEiJgj6JiKlGijcctyyzbppJcLqEm2QpRlLSAiCpwDr7bhXXYgO6XauCppG8tw3w");
+
+details = Map();
+details.put("vertical","cseltrad");
+details.put("sourceSystem","csellos");
+details.put("reference_id",epochSeconds.toString());
+
+innerMap = Map();
+innerMap.put("pan",pan_number);
+innerMap.put("name",fullname);
+innerMap.put("dob",dob.toString("DD/MM/YYYY"));
+details.put("data",innerMap);
+info details.toString();
+
+response_front = invokeurl
+[
+	url :"https://lstgapig.chola.murugappa.com/kycalternateapi/1.0.0/api/kyc/cseltrad/csellos/nsdl_pan_verification"
+	type :POST
+	parameters:details.toString()
+	headers:header_data
+	content-type:"application/json"
+];
+
+info response_front;
+apifalied = "";
+if(response_front.get("status") == "200")
+{
+	pan_status = response_front.get("response").get("data").get("data").get("outputData").get(0).get("pan_status");
+	seeding_status = response_front.get("response").get("data").get("data").get("outputData").get(0).get("seeding_status");
+	info pan_status;
+	info seeding_status;
+}
+else
+{
+	apifalied = "apifailed";
+}
+aadhaarMatch = "";
+oldAddr = "";
+aadlink = false;
+gender = "";
+if(seeding_status == "Y")
+{
+	aadlink = true;
+}
+responce_body = {"api_name":"PAN_API","result":{"aadhaarLinked":aadlink,"aadhaarMatch":aadhaarMatch,"aadhaarMatchInfo":"","address":oldAddr,"dob":dob,"emailId":null,"firstName":loanapp.get("Lead_First_Name"),"gender":gender,"isDirector":false,"isSalaried":null,"isSoleProp":false,"issueDate":null,"lastName":loanapp.get("Lead_Last_Name"),"middleName":loanapp.get("Lead_Middle_Name"),"mobileNo":"","name":fullname,"pan":pan_number,"profileMatch":"","status":pan_status}};
+execution_status = "executed";
+if(apifalied == "apifailed")
+{
+	execution_status = "failed";
+	responce_body = {"error":"API Failed"};
+}
+resultMap = {"data":{"result":responce_body.get("result"),"nsdl":response_front,"execution_path":{{"request":{},"api_name":"PAN_API","time_taken":7765,"response":{"response_headers":{},"response_body":responce_body.toString(),"response_time":1796210976256,"status":200}}},"statusCode":102,"execution_status":execution_status}};
+return resultMap;
+}
+
+// SUCESS RESP nsdl API RESPOSNE
+
+{
+    "status": 200,
+    "response": {
+        "data": {
+            "data": {
+                "outputData": [
+                    {
+                        "dob": "Y",
+                        "pan": "BJNPH9336P",
+                        "name": "Y",
+                        "fathername": "",
+                        "pan_status": "E",
+                        "seeding_status": "Y"
+                    }
+                ],
+                "response_Code": null
+            },
+            "hmac": "ugxodvw0SNj/GAIfouF+9buirS+bO59TGTuGBxVsSxg=",
+            "meta": {
+                "ts": "2026-12-07T17:35:03.000+00:00",
+                "ver": "1.3",
+                "txncode": "pan9548772177"
+            },
+            "result": {
+                "info": "",
+                "status": "success",
+                "errcode": "E000"
+            },
+            "transId": "pan9548772177",
+            "sig-algo": "SHA256withECDSA",
+            "publickey": "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEKulxpinET1WoqVhiCpEQCNQQBtMRgVvjnvxfTINwr1ST7s+KoJuEp/ciPAnYZHZ5soGMZtLBZRRhEJnvvhlXClUiojiwLnpE0jxBhrLO+5wwUTRLFHLpsoA45/p5B0Hz",
+            "requestId": "07122026",
+            "signature": "MGYCMQDklXkAKTG5BV+hqzGMW4AZqvfveUexo6/Thj8nWKjR3HmmlpFIkWbthYLFEoYUGcgCMQCi7nArsxbEDurKdMFjqcyUPB4WT5gp7t9/S16LtDjzYO2oKiVXs6Gx5Tr/BlM687M="
+        },
+        "status": true,
+        "statusMsg": "Pan Verification Completed Successfully",
+        "statusCode": "E000"
+    },
+    "timestamp": "2026-12-07T17:35:02.041+00:00",
+    "response_from": "rbih",
+    "middleware_ref_id": "a3403c95-dfb8-4f00-b94b-1eeebc54303c"
+}																					  
