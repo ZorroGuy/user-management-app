@@ -1,1699 +1,962 @@
-void automation.Update_addresses_edit(Int appid,String app_state)
+void automation.Address_Details(Int app_id)
 {
-dmp = Map();
-dmp.put("From","Deluge Function");
-dmp.put("Function Name","Update_addresses_edit");
-dmp.put("Name","Update_addresses_edit");
 try 
 {
-	res = Map();
-	res = zoho.crm.getRecordById("Contacts",appid);
-	//app_state = "In-Progress";
-	// Kyc_address_changed = false;
-	// ca_address_changed = false;
-	// pa_address_changed = false;
-	// ba_address_changed = false;
-	// registered_office_address_changed = false;
-	// factory_address_changed = false;
-	// godown_address_changed = false;
-	// branch_office_address_changed = false;
-	//info res;
-	//kyc
-	is_fi_retrigger_kyc_needed = true;
-	is_pd_retrigger_kyc_needed = true;
-	//comm
-	is_fi_retrigger_comm_needed = true;
-	is_pd_retrigger_comm_needed = true;
-	//perm
-	is_fi_retrigger_perm_needed = true;
-	is_pd_retrigger_perm_needed = true;
-	//office
-	is_fi_retrigger_office_needed = true;
-	is_pd_retrigger_office_needed = true;
-	//professional
-	is_fi_retrigger_professional_needed = true;
-	is_pd_retrigger_professional_needed = true;
-	//business
-	is_fi_retrigger_business_needed = true;
-	is_pd_retrigger_business_needed = true;
-	//registered office
-	is_fi_retrigger_registered_needed = true;
-	is_pd_retrigger_registered_needed = true;
-	//branch office
-	is_fi_retrigger_branch_needed = true;
-	is_pd_retrigger_branch_needed = true;
-	//godown
-	is_fi_retrigger_godown_needed = true;
-	is_pd_retrigger_godown_needed = true;
-	//factory
-	is_fi_retrigger_factory_needed = true;
-	is_pd_retrigger_factory_needed = true;
-	//
-	updaterec = Map();
-	//Kyc Address
-	if(res.get("House_Flat_Shop_Unit_No1") != null)
+	app = zoho.crm.getRecordById("Contacts",app_id);
+	app_no = ifnull(app.getJSON("LAN_NO"),"");
+	loan_id = ifnull(ifnull(app.getJSON("Account_Name"),Map()).getJSON("id"),"");
+	first_name = ifnull(app.getJSON("First_Name1"),"");
+	last_name = ifnull(app.getJSON("Last_Name"),"");
+	app_type = ifnull(app.getJSON("Applicants_Type"),"");
+	app_emp = ifnull(app.getJSON("Applicant_Employment_Type"),"");
+	co_emp = ifnull(app.getJSON("Co_Applicant_Employment_Type"),"");
+	guarantor_emp = ifnull(app.getJSON("Guarantor_Employment_Type"),"");
+	owner = ifnull(ifnull(app.getJSON("Owner"),Map()).getJSON("id"),"");
+	name = "";
+	if(app_type == "Applicant")
 	{
-		kyc_add = res.get("House_Flat_Shop_Unit_No1") + ', ' + res.get("Address_Line_1") + ', ' + res.get("Address_Line_2") + ', ' + res.get("Landmark") + ', ' + res.get("Area_or_Locality") + ", " + res.get("City2") + ", " + res.get("Kyc_State") + " - " + ifnull(ifnull(res.getJSON("Pincode"),Map()).getJSON("name"),"");
-		kyc_pincode = ifnull(ifnull(res.getJSON("Pincode"),Map()).getJSON("name"),"");
-		updaterec.put("Kyc_Address",kyc_add);
-		updaterec.put("Kyc_Pincode",kyc_pincode);
-		if(app_state == "Send Back")
+		name = ifnull(ifnull(app.getJSON("Account_Name"),Map()).getJSON("name"),"");
+	}
+	else if(app_type == "Co-applicant")
+	{
+		if(!isNull(app.getJSON("Co_Applicant_Entity_Name")))
 		{
-			if(kyc_add != res.get("Kyc_Address"))
-			{
-				Kyc_address_changed = true;
-			}
+			name = app.getJSON("Co_Applicant_Entity_Name");
+		}
+		else
+		{
+			name = app.getJSON("Co_Applicant_Name");
 		}
 	}
-	else
+	else if(app_type == "Guarantor")
 	{
-		updaterec.put("Kyc_Address",null);
-		updaterec.put("Kyc_Pincode",null);
-	}
-	//communication address
-	if(res.get("Communication_House_Flat_Shop_Unit_No") != null)
-	{
-		com_add = res.get("Communication_House_Flat_Shop_Unit_No") + ', ' + res.get("Communication_Address_Line1") + ', ' + res.get("Communication_Address_Line2") + ', ' + res.get("Communication_Landmark") + ', ' + res.get("Communication_Area_of_Locality") + ", " + res.get("Communication_District") + ", " + res.get("Communication_City") + ", " + res.get("Communication_State_UT") + " - " + res.get("CA_Pincode").get("name");
-		com_pincode = res.get("CA_Pincode").get("name");
-		updaterec.put("Communication_Address",com_add);
-		updaterec.put("Communication_Pincode1",com_pincode);
-		if(app_state == "Send Back")
+		if(!isNull(app.getJSON("Guarantor_Entity_Name")))
 		{
-			if(com_add != res.get("Communication_Address"))
-			{
-				ca_address_changed = true;
-			}
+			name = app.getJSON("Guarantor_Entity_Name");
+		}
+		else
+		{
+			name = app.getJSON("Guarantor_Name");
 		}
 	}
-	else
+	individual = true;
+	text = "";
+	if(app_type.equalsIgnoreCase("Applicant"))
 	{
-		updaterec.put("Communication_Address",null);
-		updaterec.put("Communication_Pincode1",null);
-	}
-	//Permanent Address
-	info res.get("House_Flat_Shop_Unit_No");
-	if(res.get("House_Flat_Shop_Unit_No") != null)
-	{
-		perm_add = res.get("House_Flat_Shop_Unit_No") + ', ' + res.get("Address_1") + ', ' + res.get("Address_2") + ', ' + res.get("Landmark1") + ', ' + res.get("Area_or_Locality1") + ", " + res.get("PA_District1") + ", " + res.get("PA_City1") + ", " + res.get("PA_State1") + " - " + res.get("PA_Pincode").get("name");
-		perm_pincode = res.get("PA_Pincode").get("name");
-		updaterec.put("Permanent_Address",perm_add);
-		updaterec.put("Permanent_Pincode",perm_pincode);
-		if(app_state == "Send Back")
+		info !app_emp.equalsIgnoreCase("Sole Proprietor");
+		info app_emp != "";
+		info app_emp != null;
+		if(app_emp.equalsIgnoreCase("Non Sole Proprietor"))
 		{
-			if(perm_add != res.get("Permanent_Address"))
-			{
-				pa_address_changed = true;
-			}
+			individual = false;
+			text = text + "test" + individual;
 		}
 	}
-	else
+	else if(app_type.equalsIgnoreCase("co-applicant"))
 	{
-		updaterec.put("Permanent_Address",null);
-		updaterec.put("Permanent_Pincode",null);
-	}
-	//Business address
-	if(res.get("Address") != null)
-	{
-		bus_add = res.get("Address") + ' - ' + ifnull(ifnull(res.getJSON("BA_Pincode"),Map()).getJSON("name"),"");
-		bus_pincode = ifnull(ifnull(res.getJSON("BA_Pincode"),Map()).getJSON("name"),"");
-		updaterec.put("Primary_Business_Address",bus_add);
-		updaterec.put("Business_Pincode",bus_pincode);
-		if(app_state == "Send Back")
+		if(co_emp.containsIgnoreCase("entity"))
 		{
-			if(bus_add != res.get("Primary_Business_Address"))
-			{
-				ba_address_changed = true;
-			}
+			individual = false;
 		}
 	}
-	else
+	else if(app_type.equalsIgnoreCase("Guarantor"))
 	{
-		updaterec.put("Primary_Business_Address",null);
-		updaterec.put("Business_Pincode",null);
-	}
-	//add business address
-	registered_add = false;
-	branch_add = false;
-	factory_add = false;
-	godown_add = false;
-	for each  rec in res.get("Add_Business_Address")
-	{
-		info rec + "row";
-		//Registered office address
-		if(rec.get("Business_Address_Type") == "Registered Office Address")
+		if(guarantor_emp.containsIgnoreCase("entity"))
 		{
-			regi_off_add = rec.get("AddressLine_1") + ', ' + rec.get("AddressLine_2") + ', ' + rec.get("LandMark") + ', ' + rec.get("City") + ', ' + rec.get("State") + " - " + ifnull(ifnull(rec.getJSON("Pincode"),Map()).getJSON("name"),"");
-			regi_off_pincode = ifnull(ifnull(rec.getJSON("Pincode"),Map()).getJSON("name"),"");
-			updaterec.put("Registered_Office_Address",regi_off_add);
-			updaterec.put("Registered_Office_Pincode",regi_off_pincode);
-			registered_add = true;
-			if(app_state == "Send Back")
+			individual = false;
+		}
+	}
+	info "individual ---> " + individual;
+	details_available = false;
+	if(individual)
+	{
+		info "test";
+		// 		name = first_name + " " + last_name;
+		address_details = Map();
+		address_details.put("Name",app_no);
+		address_details.put("Loan_Application",{"id":loan_id});
+		address_details.put("Applicant",{"id":app_id});
+		address_details.put("Owner",{"id":owner});
+		state_of_record = "";
+		update_rec_id = zoho.crm.getRelatedRecords("Address_Details","Contacts",app_id);
+		// 	info update_rec_id;
+		if(update_rec_id.size() > 0)
+		{
+			update_rec_id = ifnull(ifnull(ifnull(update_rec_id,List()).get(0),Map()).getJSON("id"),"");
+			state_of_record = "update";
+		}
+		else
+		{
+			state_of_record = "create";
+		}
+		kyc_proof = ifnull(app.getJSON("Enter_type_of_ownership_to_be_uploaded"),"");
+		api_logger = "";
+		if(app.get("Is_KYC_address_is_Rented_or_Owned") == "Owned")
+		{
+			if(kyc_proof != null)
 			{
-				if(regi_off_add != res.get("Registered_Office_Address"))
+				if(kyc_proof.equalsIgnoreCase("Electricity Bill"))
 				{
-					registered_office_address_changed = true;
+					api_logger = "ELECTRICITY";
 				}
-			}
-		}
-		//Branch office
-		if(rec.get("Business_Address_Type") == "Branch Office Address")
-		{
-			branch_off_add = rec.get("AddressLine_1") + ', ' + rec.get("AddressLine_2") + ', ' + rec.get("LandMark") + ', ' + rec.get("City") + ', ' + rec.get("State") + " - " + ifnull(ifnull(rec.getJSON("Pincode"),Map()).getJSON("name"),"");
-			branch_off_pincode = ifnull(ifnull(rec.getJSON("Pincode"),Map()).getJSON("name"),"");
-			updaterec.put("Branch_Office_Address",branch_off_add);
-			updaterec.put("Branch_Office_Pincode",branch_off_pincode);
-			branch_add = true;
-			if(app_state == "Send Back")
-			{
-				if(branch_off_add != res.get("Branch_Office_Address"))
+				else if(kyc_proof.equalsIgnoreCase("Property Tax Receipt"))
 				{
-					branch_office_address_changed = true;
+					api_logger = "Property";
 				}
-			}
-		}
-		//Factory address
-		if(rec.get("Business_Address_Type") == "Factory Address")
-		{
-			factory_off_add = rec.get("AddressLine_1") + ', ' + rec.get("AddressLine_2") + ', ' + rec.get("LandMark") + ', ' + rec.get("City") + ', ' + rec.get("State") + " - " + ifnull(ifnull(rec.getJSON("Pincode"),Map()).getJSON("name"),"");
-			factory_off_pincode = ifnull(ifnull(rec.getJSON("Pincode"),Map()).getJSON("name"),"");
-			updaterec.put("Factory_Address",factory_off_add);
-			updaterec.put("Factory_Address_Pincode",factory_off_pincode);
-			factory_add = true;
-			if(app_state == "Send Back")
-			{
-				if(factory_off_add != res.get("Factory_Address"))
+				if(api_logger != "")
 				{
-					factory_address_changed = true;
-				}
-			}
-		}
-		//Godown address
-		if(rec.get("Business_Address_Type") == "Godown Address")
-		{
-			godown_add = rec.get("AddressLine_1") + ', ' + rec.get("AddressLine_2") + ', ' + rec.get("LandMark") + ', ' + rec.get("City") + ', ' + rec.get("State") + " - " + ifnull(ifnull(rec.getJSON("Pincode"),Map()).getJSON("name"),"");
-			godown_add_pincode = ifnull(ifnull(rec.getJSON("Pincode"),Map()).getJSON("name"),"");
-			updaterec.put("Godown_Address",godown_add);
-			updaterec.put("Godown_Address_Pincode",godown_add_pincode);
-			godown_add = true;
-			if(app_state == "Send Back")
-			{
-				if(godown_add != res.get("Godown_Address"))
-				{
-					godown_address_changed = true;
-				}
-			}
-		}
-	}
-	if(!godown_add)
-	{
-		updaterec.put("Godown_Address",null);
-		updaterec.put("Godown_Address_Pincode",null);
-	}
-	if(!factory_add)
-	{
-		updaterec.put("Factory_Address",null);
-		updaterec.put("Factory_Address_Pincode",null);
-	}
-	if(!branch_add)
-	{
-		updaterec.put("Branch_Office_Address",branch_off_add);
-		updaterec.put("Branch_Office_Pincode",branch_off_pincode);
-	}
-	if(!registered_add)
-	{
-		updaterec.put("Registered_Office_Address",null);
-		updaterec.put("Registered_Office_Pincode",null);
-	}
-	info "kyc address >>" + kyc_add + " " + kyc_pincode;
-	info "comm address >>" + com_add + " " + com_pincode;
-	info "perm address >>" + perm_add + " " + perm_pincode;
-	info "bus add address >>" + bus_add + " " + bus_pincode;
-	info "regi_off_add address >>" + regi_off_add + " " + regi_off_pincode;
-	info "branch_off_add address >>" + branch_off_add + " " + branch_off_pincode;
-	info "factory_off_add address >>" + factory_off_add + " " + factory_off_pincode;
-	info "godown_add address >>" + godown_add + " " + godown_add_pincode;
-	// updaterec.put("Communication_Address_Changed",ca_address_changed);
-	// updaterec.put("Business_Address_Changed",ba_address_changed);
-	// updaterec.put("Registered_Office_Address_Changed",registered_office_address_changed);
-	// updaterec.put("Branch_Office_Address_Changed",branch_office_address_changed);
-	// updaterec.put("Factory_Address_Changed",factory_address_changed);
-	// updaterec.put("Godown_Address_Changed",godown_address_changed);
-	// updaterec.put("Kyc_Address",kycadd);
-	// updaterec.put("Communication_Address",comadd);
-	// updaterec.put("Permanent_Address",peradd);
-	//
-	//Update address in Applicants 
-	try 
-	{
-		// info applicant_id;
-		app_rec = res;
-		updated_subform = app_rec.get("Addresses_Tracker");
-		info app_rec.getJSON("Application_Stage");
-		if(app_rec.getJSON("Application_Stage") == "DDE" || app_rec.getJSON("Application_Stage") == "Credit Journey" || ifnull(app_rec.getJSON("Application_Stage"),"").equalsIgnoreCase("In Principle Sanction") || app_rec.getJSON("id") == 419602000080658429)
-		{
-			// check to update addresses when not assigned
-			query = "select id,Applicant,Initiated_By,Business_Address,Communication_Address,Pincode,Kyc_Address,Permanent_Address,Employment_Address,Address_Type from Field_Investigation where (((Lead_ID=" + res.getJSON("LAN_NO") + ") and (Case_Status='Not assigned')) and Applicant.id=" + appid + ")";
-			queryMap = Map();
-			queryMap.put("select_query",query);
-			info query;
-			resp = invokeurl
-			[
-				url :"https://www.zohoapis.in/crm/v8/coql"
-				type :POST
-				parameters:queryMap.toString()
-				connection:"zohocrmall"
-			];
-			info "RESP" + resp;
-			try 
-			{
-				query = "select id,Applicant,Address_for_PD,Address_Type from PD where ((Name=" + res.getJSON("LAN_NO") + ") and (PD_Status='Not assigned' and Applicant.id=" + appid + "))";
-				queryMap = Map();
-				queryMap.put("select_query",query);
-				info query;
-				resp_pd = invokeurl
-				[
-					url :"https://www.zohoapis.in/crm/v8/coql"
-					type :POST
-					parameters:queryMap.toString()
-					connection:"zohocrmall"
-				];
-				info "resp_pd " + resp_pd;
-				if(resp_pd != "")
-				{
-					for each  pd_rec in resp_pd.getJSON("data")
+					details_available = true;
+					address_details.put("KYC_Address_Proof_Type",kyc_proof);
+					address_details.put("KYC_Address_Ownership_Type","Owned");
+					query = "select Response from Logger where (((((Name like '%" + api_logger.replaceAll("[/'\"]","") + "%' and API_Call_Status='Success') and Loan_Application_ID='" + loan_id.replaceAll("[/'\"]","") + "') and Address_Type='KYC') and Applicant_Name='" + name.replaceAll("[/'\"]","") + "') and Type_of_Applicant='" + app_type.replaceAll("[/'\"]","") + "')  order by Created_Time desc limit 0,1";
+					text = text + query;
+					queryMap = Map();
+					queryMap.put("select_query",query);
+					info query;
+					resp = invokeurl
+					[
+						url :"https://www.zohoapis.in/crm/v8/coql"
+						type :POST
+						parameters:queryMap.toString()
+						connection:"zohocrmall"
+					];
+					info "resp" + resp;
+					if(api_logger.equalsIgnoreCase("Electricity"))
 					{
-						if(pd_rec.getJSON("Address_Type") == "Office Address")
+						if(resp.get("data").size() > 0)
 						{
-							if(app_rec.getJSON("Office_Address_Pincode") == pd_rec.getJSON("Pincode"))
+							text = text + ifnull(resp.getJSON("data"),Map()).toString();
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 		info resp;
+							// 					info resp.get("data").get("execution_path").get(0).get("response").get("response_body");
+							resp = ifnull(ifnull(ifnull(ifnull(ifnull(ifnull(resp.getJSON("data"),Map()).getJSON("execution_path"),List()).get(0),Map()).getJSON("response"),Map()).getJSON("response_body"),Map()).getJSON("result"),Map());
+							// 			info resp;
+							consumer_id = ifnull(app.getJSON("KYC_Electricity_Customer_Id_No"),"");
+							info "consumer_id" + consumer_id;
+							address_details.put("KYC_Customer_ID_no",ifnull(app.getJSON("KYC_Electricity_Customer_Id_No"),""));
+							// 					address_details.put("KYC_Customer_ID_no",ifnull(resp.getJSON("consumer_number"),""));
+							//address_details.put("KYC_Bill_Due_Date",resp.get("bill_amount").replaceAll("Rs. ",""));
+							// 			info app.get("KYC_Electricity_Service_Provider_Name");
+							address_details.put("KYC_Service_Provider_Name",ifnull(app.getJSON("KYC_Electricity_Service_Provider_Name"),"").toString());
+							address_details.put("KYC_Email_Address",ifnull(resp.getJSON("email_address"),""));
+							address_details.put("KYC_Consumer_Name",ifnull(resp.getJSON("consumer_name"),""));
+							address_details.put("KYC_Mobile_number",ifnull(resp.getJSON("mobile_number"),""));
+							address_details.put("KYC_Address",ifnull(resp.getJSON("address"),""));
+							address_details.put("KYC_Total_Amount",ifnull(resp.getJSON("total_amount"),""));
+							address_details.put("KYC_Amount_Payable",ifnull(resp.getJSON("amount_payable"),0).replaceAll("Rs. ","").replaceAll(",",""));
+							address_details.put("KYC_Bill_Amount",ifnull(resp.getJSON("bill_amount"),0).replaceAll("Rs. ","").replaceAll(",",""));
+							info ifnull(resp.getJSON("bill_due_date"),"");
+							//info "BILL DATE";
+							if(ifnull(resp.getJSON("bill_due_date"),"").toString().len() > 0)
 							{
-								create_pd_record = Map();
-								create_pd_record.put("Address_for_PD",app_rec.getJSON("Office_Address"));
-								try 
+								due_date = ifnull(resp.getJSON("bill_due_date"),"");
+								if(due_date.contains("/"))
 								{
-									pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-									addresses_subform = list();
-									for each  address in pd_record_data.getJSON("Address_Details1")
-									{
-										if(address.getJSON("Address_Type") == "Office Address")
-										{
-											address.put("Address",app_rec.getJSON("Office_Address"));
-											addresses_subform.add(address);
-										}
-										else
-										{
-											addresses_subform.add({"id":address.getJSON("id")});
-										}
-									}
-									create_pd_record.put("Address_Details1",addresses_subform);
-									info "addresses_subform " + addresses_subform;
-								}
-								catch (e)
-								{
-									info "error in " + e;
-									emp = Map();
-									emp.put("details",dmp);
-									emp.put("error_message",e.toString());
-									emp.put("action_performed",">Record updating.");
-									info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							else
-							{
-								response = zoho.crm.searchRecords("PD_Vendor_Master","Pincode:equals:" + app_rec.getJSON("Office_Address_Pincode") + "");
-								info "Vendor Record" + response;
-								create_pd_record = Map();
-								if(response.size() > 0)
-								{
-									user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-									info "HRMIS Record" + user;
-									create_pd_record.put("Address_for_PD",app_rec.getJSON("Office_Address"));
-									create_pd_record.put("Pincode",app_rec.getJSON("Office_Address_Pincode"));
-									try 
-									{
-										pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-										addresses_subform = list();
-										for each  address in pd_record_data.getJSON("Address_Details1")
-										{
-											if(address.getJSON("Address_Type") == "Office Address")
-											{
-												address.put("Address",app_rec.getJSON("Office_Address"));
-												addresses_subform.add(address);
-											}
-											else
-											{
-												addresses_subform.add({"id":address.getJSON("id")});
-											}
-										}
-										create_pd_record.put("Address_Details1",addresses_subform);
-										info "addresses_subform " + addresses_subform;
-									}
-									catch (e)
-									{
-										info "error in " + e;
-										emp = Map();
-										emp.put("details",dmp);
-										emp.put("error_message",e.toString());
-										emp.put("action_performed",">Record updating.");
-										info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-									}
-									if(user != null)
-									{
-										create_pd_record.put("Agency_Name",user.get(0).get("Name"));
-										create_pd_record.put("Owner",user.get(0).get("User_ID"));
-									}
+									delimiter = "/";
 								}
 								else
 								{
-									create_pd_record.put("Owner",564272000000285001);
+									delimiter = "-";
 								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
+								split_date = due_date.toString().toList(delimiter);
+								address_details.put("KYC_Bill_Due_Date",split_date.get(2) + '-' + split_date.get(1) + '-' + split_date.get(0));
 							}
-							is_pd_retrigger_office_needed = false;
-						}
-						if(pd_rec.getJSON("Address_Type") == "Professional Address")
-						{
-							if(app_rec.getJSON("Professional_Address_Pincode") == pd_rec.getJSON("Pincode"))
-							{
-								create_pd_record = Map();
-								create_pd_record.put("Address_for_PD",app_rec.getJSON("Professional_Address"));
-								try 
-								{
-									pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-									addresses_subform = list();
-									for each  address in pd_record_data.getJSON("Address_Details1")
-									{
-										if(address.getJSON("Address_Type") == "Professional Address")
-										{
-											address.put("Address",app_rec.getJSON("Professional_Address"));
-											addresses_subform.add(address);
-										}
-										else
-										{
-											addresses_subform.add({"id":address.getJSON("id")});
-										}
-									}
-									create_pd_record.put("Address_Details1",addresses_subform);
-									info "addresses_subform " + addresses_subform;
-								}
-								catch (e)
-								{
-									info "error in " + e;
-									emp = Map();
-									emp.put("details",dmp);
-									emp.put("error_message",e.toString());
-									emp.put("action_performed",">Record updating.");
-									info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							else
-							{
-								response = zoho.crm.searchRecords("PD_Vendor_Master","Pincode:equals:" + app_rec.getJSON("Professional_Address_Pincode") + "");
-								info "Vendor Record" + response;
-								create_pd_record = Map();
-								if(response.size() > 0)
-								{
-									user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-									info "HRMIS Record" + user;
-									create_pd_record.put("Address_for_PD",app_rec.getJSON("Professional_Address"));
-									try 
-									{
-										pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-										addresses_subform = list();
-										for each  address in pd_record_data.getJSON("Address_Details1")
-										{
-											if(address.getJSON("Address_Type") == "Professional Address")
-											{
-												address.put("Address",app_rec.getJSON("Professional_Address"));
-												addresses_subform.add(address);
-											}
-											else
-											{
-												addresses_subform.add({"id":address.getJSON("id")});
-											}
-										}
-										create_pd_record.put("Address_Details1",addresses_subform);
-										info "addresses_subform " + addresses_subform;
-									}
-									catch (e)
-									{
-										info "error in " + e;
-										emp = Map();
-										emp.put("details",dmp);
-										emp.put("error_message",e.toString());
-										emp.put("action_performed",">Record updating.");
-										info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-									}
-									if(user != null)
-									{
-										create_pd_record.put("Agency_Name",user.get(0).get("Name"));
-										create_pd_record.put("Owner",user.get(0).get("User_ID"));
-									}
-								}
-								else
-								{
-									create_pd_record.put("Owner",564272000000285001);
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							is_pd_retrigger_professional_needed = false;
-						}
-						if(pd_rec.getJSON("Address_Type") == "Business Address")
-						{
-							if(bus_pincode == pd_rec.getJSON("Pincode"))
-							{
-								create_pd_record = Map();
-								create_pd_record.put("Address_for_PD",bus_add);
-								try 
-								{
-									pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-									addresses_subform = list();
-									for each  address in pd_record_data.getJSON("Address_Details1")
-									{
-										if(address.getJSON("Address_Type") == "Business Address")
-										{
-											address.put("Address",bus_add);
-											addresses_subform.add(address);
-										}
-										else
-										{
-											addresses_subform.add({"id":address.getJSON("id")});
-										}
-									}
-									create_pd_record.put("Address_Details1",addresses_subform);
-									info "addresses_subform " + addresses_subform;
-								}
-								catch (e)
-								{
-									info "error in " + e;
-									emp = Map();
-									emp.put("details",dmp);
-									emp.put("error_message",e.toString());
-									emp.put("action_performed",">Record updating.");
-									info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							else
-							{
-								response = zoho.crm.searchRecords("PD_Vendor_Master","Pincode:equals:" + bus_pincode + "");
-								info "Vendor Record" + response;
-								create_pd_record = Map();
-								if(response.size() > 0)
-								{
-									user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-									info "HRMIS Record" + user;
-									create_pd_record.put("Address_for_PD",bus_add);
-									create_pd_record.put("Pincode",bus_pincode);
-									try 
-									{
-										pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-										addresses_subform = list();
-										for each  address in pd_record_data.getJSON("Address_Details1")
-										{
-											if(address.getJSON("Address_Type") == "Business Address")
-											{
-												address.put("Address",bus_add);
-												addresses_subform.add(address);
-											}
-											else
-											{
-												addresses_subform.add({"id":address.getJSON("id")});
-											}
-										}
-										create_pd_record.put("Address_Details1",addresses_subform);
-										info "addresses_subform " + addresses_subform;
-									}
-									catch (e)
-									{
-										info "error in " + e;
-										emp = Map();
-										emp.put("details",dmp);
-										emp.put("error_message",e.toString());
-										emp.put("action_performed",">Record updating.");
-										info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-									}
-									if(user != null)
-									{
-										create_pd_record.put("Agency_Name",user.get(0).get("Name"));
-										create_pd_record.put("Owner",user.get(0).get("User_ID"));
-									}
-								}
-								else
-								{
-									create_pd_record.put("Owner",564272000000285001);
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							is_pd_retrigger_business_needed = false;
-						}
-						if(pd_rec.getJSON("Address_Type") == "Branch Office Address")
-						{
-							if(branch_off_pincode == pd_rec.getJSON("Pincode"))
-							{
-								create_pd_record = Map();
-								create_pd_record.put("Address_for_PD",branch_off_add);
-								try 
-								{
-									pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-									addresses_subform = list();
-									for each  address in pd_record_data.getJSON("Address_Details1")
-									{
-										if(address.getJSON("Address_Type") == "Branch Office Address")
-										{
-											address.put("Address",branch_off_add);
-											addresses_subform.add(address);
-										}
-										else
-										{
-											addresses_subform.add({"id":address.getJSON("id")});
-										}
-									}
-									create_pd_record.put("Address_Details1",addresses_subform);
-									info "addresses_subform " + addresses_subform;
-								}
-								catch (e)
-								{
-									info "error in " + e;
-									emp = Map();
-									emp.put("details",dmp);
-									emp.put("error_message",e.toString());
-									emp.put("action_performed",">Record updating.");
-									info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							else
-							{
-								response = zoho.crm.searchRecords("PD_Vendor_Master","Pincode:equals:" + branch_off_pincode + "");
-								info "Vendor Record" + response;
-								create_pd_record = Map();
-								if(response.size() > 0)
-								{
-									user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-									info "HRMIS Record" + user;
-									create_pd_record.put("Address_for_PD",branch_off_add);
-									create_pd_record.put("Pincode",branch_off_pincode);
-									try 
-									{
-										pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-										addresses_subform = list();
-										for each  address in pd_record_data.getJSON("Address_Details1")
-										{
-											if(address.getJSON("Address_Type") == "Branch Office Address")
-											{
-												address.put("Address",branch_off_add);
-												addresses_subform.add(address);
-											}
-											else
-											{
-												addresses_subform.add({"id":address.getJSON("id")});
-											}
-										}
-										create_pd_record.put("Address_Details1",addresses_subform);
-										info "addresses_subform " + addresses_subform;
-									}
-									catch (e)
-									{
-										info "error in " + e;
-										emp = Map();
-										emp.put("details",dmp);
-										emp.put("error_message",e.toString());
-										emp.put("action_performed",">Record updating.");
-										info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-									}
-									if(user != null)
-									{
-										create_pd_record.put("Agency_Name",user.get(0).get("Name"));
-										create_pd_record.put("Owner",user.get(0).get("User_ID"));
-									}
-								}
-								else
-								{
-									create_pd_record.put("Owner",564272000000285001);
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							is_pd_retrigger_branch_needed = false;
-						}
-						if(pd_rec.getJSON("Address_Type") == "Registered Office Address")
-						{
-							if(regi_off_pincode == pd_rec.getJSON("Pincode"))
-							{
-								create_pd_record = Map();
-								create_pd_record.put("Address_for_PD",regi_off_add);
-								try 
-								{
-									pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-									addresses_subform = list();
-									for each  address in pd_record_data.getJSON("Address_Details1")
-									{
-										if(address.getJSON("Address_Type") == "Registered Office Address")
-										{
-											address.put("Address",regi_off_add);
-											addresses_subform.add(address);
-										}
-										else
-										{
-											addresses_subform.add({"id":address.getJSON("id")});
-										}
-									}
-									create_pd_record.put("Address_Details1",addresses_subform);
-									info "addresses_subform " + addresses_subform;
-								}
-								catch (e)
-								{
-									info "error in " + e;
-									emp = Map();
-									emp.put("details",dmp);
-									emp.put("error_message",e.toString());
-									emp.put("action_performed",">Record updating.");
-									info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							else
-							{
-								response = zoho.crm.searchRecords("PD_Vendor_Master","Pincode:equals:" + regi_off_pincode + "");
-								info "Vendor Record" + response;
-								create_pd_record = Map();
-								if(response.size() > 0)
-								{
-									user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-									info "HRMIS Record" + user;
-									create_pd_record.put("Address_for_PD",regi_off_add);
-									create_pd_record.put("Pincode",regi_off_pincode);
-									try 
-									{
-										pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-										addresses_subform = list();
-										for each  address in pd_record_data.getJSON("Address_Details1")
-										{
-											if(address.getJSON("Address_Type") == "Registered Office Address")
-											{
-												address.put("Address",regi_off_add);
-												addresses_subform.add(address);
-											}
-											else
-											{
-												addresses_subform.add({"id":address.getJSON("id")});
-											}
-										}
-										create_pd_record.put("Address_Details1",addresses_subform);
-										info "addresses_subform " + addresses_subform;
-									}
-									catch (e)
-									{
-										info "error in " + e;
-										emp = Map();
-										emp.put("details",dmp);
-										emp.put("error_message",e.toString());
-										emp.put("action_performed",">Record updating.");
-										info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-									}
-									if(user != null)
-									{
-										create_pd_record.put("Agency_Name",user.get(0).get("Name"));
-										create_pd_record.put("Owner",user.get(0).get("User_ID"));
-									}
-								}
-								else
-								{
-									create_pd_record.put("Owner",564272000000285001);
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							is_pd_retrigger_registered_needed = false;
-						}
-						if(pd_rec.getJSON("Address_Type") == "Factory Address")
-						{
-							if(factory_off_pincode == pd_rec.getJSON("Pincode"))
-							{
-								create_pd_record = Map();
-								create_pd_record.put("Address_for_PD",factory_off_add);
-								try 
-								{
-									pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-									addresses_subform = list();
-									for each  address in pd_record_data.getJSON("Address_Details1")
-									{
-										if(address.getJSON("Address_Type") == "Factory Address")
-										{
-											address.put("Address",factory_off_add);
-											addresses_subform.add(address);
-										}
-										else
-										{
-											addresses_subform.add({"id":address.getJSON("id")});
-										}
-									}
-									create_pd_record.put("Address_Details1",addresses_subform);
-									info "addresses_subform " + addresses_subform;
-								}
-								catch (e)
-								{
-									info "error in " + e;
-									emp = Map();
-									emp.put("details",dmp);
-									emp.put("error_message",e.toString());
-									emp.put("action_performed",">Record updating.");
-									info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							else
-							{
-								response = zoho.crm.searchRecords("PD_Vendor_Master","Pincode:equals:" + factory_off_pincode + "");
-								info "Vendor Record" + response;
-								create_pd_record = Map();
-								if(response.size() > 0)
-								{
-									user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-									info "HRMIS Record" + user;
-									create_pd_record.put("Address_for_PD",factory_off_add);
-									create_pd_record.put("Pincode",factory_off_pincode);
-									try 
-									{
-										pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-										addresses_subform = list();
-										for each  address in pd_record_data.getJSON("Address_Details1")
-										{
-											if(address.getJSON("Address_Type") == "Factory Address")
-											{
-												address.put("Address",factory_off_add);
-												addresses_subform.add(address);
-											}
-											else
-											{
-												addresses_subform.add({"id":address.getJSON("id")});
-											}
-										}
-										create_pd_record.put("Address_Details1",addresses_subform);
-										info "addresses_subform " + addresses_subform;
-									}
-									catch (e)
-									{
-										info "error in " + e;
-										emp = Map();
-										emp.put("details",dmp);
-										emp.put("error_message",e.toString());
-										emp.put("action_performed",">Record updating.");
-										info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-									}
-									if(user != null)
-									{
-										create_pd_record.put("Agency_Name",user.get(0).get("Name"));
-										create_pd_record.put("Owner",user.get(0).get("User_ID"));
-									}
-								}
-								else
-								{
-									create_pd_record.put("Owner",564272000000285001);
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							is_pd_retrigger_factory_needed = false;
-						}
-						if(pd_rec.getJSON("Address_Type") == "Godown Address")
-						{
-							if(godown_add_pincode == pd_rec.getJSON("Pincode"))
-							{
-								create_pd_record = Map();
-								create_pd_record.put("Address_for_PD",godown_add);
-								try 
-								{
-									pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-									addresses_subform = list();
-									for each  address in pd_record_data.getJSON("Address_Details1")
-									{
-										if(address.getJSON("Address_Type") == "Godown Address")
-										{
-											address.put("Address",godown_add);
-											addresses_subform.add(address);
-										}
-										else
-										{
-											addresses_subform.add({"id":address.getJSON("id")});
-										}
-									}
-									create_pd_record.put("Address_Details1",addresses_subform);
-									info "addresses_subform " + addresses_subform;
-								}
-								catch (e)
-								{
-									info "error in " + e;
-									emp = Map();
-									emp.put("details",dmp);
-									emp.put("error_message",e.toString());
-									emp.put("action_performed",">Record updating.");
-									info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							else
-							{
-								response = zoho.crm.searchRecords("PD_Vendor_Master","Pincode:equals:" + godown_add_pincode + "");
-								info "Vendor Record" + response;
-								create_pd_record = Map();
-								if(response.size() > 0)
-								{
-									user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-									info "HRMIS Record" + user;
-									create_pd_record.put("Address_for_PD",godown_add);
-									create_pd_record.put("Pincode",godown_add_pincode);
-									try 
-									{
-										pd_record_data = zoho.crm.getRecordById("PD",pd_rec.getJSON("id"));
-										addresses_subform = list();
-										for each  address in pd_record_data.getJSON("Address_Details1")
-										{
-											if(address.getJSON("Address_Type") == "Godown Address")
-											{
-												address.put("Address",godown_add);
-												addresses_subform.add(address);
-											}
-											else
-											{
-												addresses_subform.add({"id":address.getJSON("id")});
-											}
-										}
-										create_pd_record.put("Address_Details1",addresses_subform);
-										info "addresses_subform " + addresses_subform;
-									}
-									catch (e)
-									{
-										info "error in " + e;
-										emp = Map();
-										emp.put("details",dmp);
-										emp.put("error_message",e.toString());
-										emp.put("action_performed",">Record updating.");
-										info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-									}
-									if(user != null)
-									{
-										create_pd_record.put("Agency_Name",user.get(0).get("Name"));
-										create_pd_record.put("Owner",user.get(0).get("User_ID"));
-									}
-								}
-								else
-								{
-									create_pd_record.put("Owner",564272000000285001);
-								}
-								info zoho.crm.updateRecord("PD",pd_rec.getJSON("id"),create_pd_record);
-							}
-							is_pd_retrigger_godown_needed = false;
 						}
 					}
-				}
-			}
-			catch (e)
-			{
-				info e;
-				emp = Map();
-				emp.put("details",dmp);
-				emp.put("error_message",e.toString());
-				emp.put("action_performed",">Record updating.");
-				info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-			}
-			if(resp != "")
-			{
-				/*
-			info "kyc address >>" + kyc_add + " " + kyc_pincode;
-			info "comm address >>" + com_add + " " + com_pincode;
-			info "perm address >>" + perm_add + " " + perm_pincode;
-			info "bus add address >>" + bus_add + " " + bus_pincode;
-			info "regi_off_add address >>" + regi_off_add + " " + regi_off_pincode;
-			info "branch_off_add address >>" + branch_off_add + " " + branch_off_pincode;
-			info "factory_off_add address >>" + factory_off_add + " " + factory_off_pincode;
-			info "godown_add address >>" + godown_add + " " + godown_add_pincode;
-			*/
-				for each  fi_rec in resp.getJSON("data")
-				{
-					if(fi_rec.get("Address_Type") == "KYC Address")
+					else if(api_logger.equalsIgnoreCase("Property"))
 					{
-						if(kyc_pincode == fi_rec.getJSON("Pincode"))
+						if(resp.get("data").size() > 0)
 						{
-							create_fi_record = Map();
-							create_fi_record.put("Kyc_Address",kyc_add);
-							create_fi_record.put("Address",kyc_add);
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						else
-						{
-							response = zoho.crm.searchRecords("FI_Vendor_Master","Pincode:equals:" + kyc_pincode + "");
-							info "Vendor Record" + response;
-							create_fi_record = Map();
-							if(response.size() > 0)
-							{
-								user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-								info "HRMIS Record" + user;
-								create_fi_record.put("Kyc_Address",kyc_add);
-								create_fi_record.put("Address",kyc_add);
-								create_fi_record.put("Pincode",kyc_pincode);
-								if(user != null)
-								{
-									create_fi_record.put("FI_Agency_Email",user.get(0).get("Email"));
-									create_fi_record.put("FI_Conducted_By","External");
-									create_fi_record.put("FI_Agency_Manager_Name",response.get(0).get("Manager_Name"));
-									create_fi_record.put("FI_Agency_Name",user.get(0).get("Name"));
-									create_fi_record.put("Owner",user.get(0).get("User_ID"));
-									create_fi_record.put("FI_Manager",user.get(0).get("User_ID"));
-								}
-							}
-							else
-							{
-								create_fi_record.put("Owner",564272000000285001);
-							}
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						is_fi_retrigger_kyc_needed = false;
-					}
-					else if(fi_rec.get("Address_Type") == "Communication Address")
-					{
-						if(com_pincode == fi_rec.getJSON("Pincode"))
-						{
-							create_fi_record = Map();
-							create_fi_record.put("Communication_Address",com_add);
-							create_fi_record.put("Address",com_add);
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						else
-						{
-							response = zoho.crm.searchRecords("FI_Vendor_Master","Pincode:equals:" + com_pincode + "");
-							info "Vendor Record" + response;
-							create_fi_record = Map();
-							if(response.size() > 0)
-							{
-								user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-								info "HRMIS Record" + user;
-								create_fi_record.put("Communication_Address",com_add);
-								create_fi_record.put("Address",com_add);
-								create_fi_record.put("Pincode",com_pincode);
-								if(user != null)
-								{
-									create_fi_record.put("FI_Agency_Email",user.get(0).get("Email"));
-									create_fi_record.put("FI_Conducted_By","External");
-									create_fi_record.put("FI_Agency_Manager_Name",response.get(0).get("Manager_Name"));
-									create_fi_record.put("FI_Agency_Name",user.get(0).get("Name"));
-									create_fi_record.put("Owner",user.get(0).get("User_ID"));
-									create_fi_record.put("FI_Manager",user.get(0).get("User_ID"));
-								}
-							}
-							else
-							{
-								create_fi_record.put("Owner",564272000000285001);
-							}
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						is_fi_retrigger_comm_needed = false;
-					}
-					else if(fi_rec.get("Address_Type") == "Permanent Address")
-					{
-						if(perm_pincode == fi_rec.getJSON("Pincode"))
-						{
-							create_fi_record = Map();
-							create_fi_record.put("Permanent_Address",perm_add);
-							create_fi_record.put("Address",perm_add);
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						else
-						{
-							response = zoho.crm.searchRecords("FI_Vendor_Master","Pincode:equals:" + perm_pincode + "");
-							info "Vendor Record" + response;
-							create_fi_record = Map();
-							if(response.size() > 0)
-							{
-								user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-								info "HRMIS Record" + user;
-								create_fi_record.put("Permanent_Address",perm_add);
-								create_fi_record.put("Address",perm_add);
-								create_fi_record.put("Pincode",perm_pincode);
-								if(user != null)
-								{
-									create_fi_record.put("FI_Agency_Email",user.get(0).get("Email"));
-									create_fi_record.put("FI_Conducted_By","External");
-									create_fi_record.put("FI_Agency_Manager_Name",response.get(0).get("Manager_Name"));
-									create_fi_record.put("FI_Agency_Name",user.get(0).get("Name"));
-									create_fi_record.put("Owner",user.get(0).get("User_ID"));
-									create_fi_record.put("FI_Manager",user.get(0).get("User_ID"));
-								}
-							}
-							else
-							{
-								create_fi_record.put("Owner",564272000000285001);
-							}
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						is_fi_retrigger_perm_needed = false;
-					}
-					else if(fi_rec.get("Address_Type") == "Business Address")
-					{
-						if(bus_pincode == fi_rec.getJSON("Pincode"))
-						{
-							create_fi_record = Map();
-							create_fi_record.put("Business_Address",bus_add);
-							create_fi_record.put("Address",bus_add);
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						else
-						{
-							response = zoho.crm.searchRecords("FI_Vendor_Master","Pincode:equals:" + bus_pincode + "");
-							info "Vendor Record" + response;
-							create_fi_record = Map();
-							if(response.size() > 0)
-							{
-								user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-								info "HRMIS Record" + user;
-								create_fi_record.put("Business_Address",bus_add);
-								create_fi_record.put("Address",bus_add);
-								create_fi_record.put("Pincode",bus_pincode);
-								if(user != null)
-								{
-									create_fi_record.put("FI_Agency_Email",user.get(0).get("Email"));
-									create_fi_record.put("FI_Conducted_By","External");
-									create_fi_record.put("FI_Agency_Manager_Name",response.get(0).get("Manager_Name"));
-									create_fi_record.put("FI_Agency_Name",user.get(0).get("Name"));
-									create_fi_record.put("Owner",user.get(0).get("User_ID"));
-									create_fi_record.put("FI_Manager",user.get(0).get("User_ID"));
-								}
-							}
-							else
-							{
-								create_fi_record.put("Owner",564272000000285001);
-							}
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						is_fi_retrigger_business_needed = false;
-					}
-					else if(fi_rec.get("Address_Type") == "Registered Office Address")
-					{
-						// regi_off_add + " " + regi_off_pincode;
-						if(regi_off_pincode == fi_rec.getJSON("Pincode"))
-						{
-							create_fi_record = Map();
-							create_fi_record.put("Business_Address",regi_off_add);
-							create_fi_record.put("Address",regi_off_add);
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						else
-						{
-							response = zoho.crm.searchRecords("FI_Vendor_Master","Pincode:equals:" + regi_off_pincode + "");
-							info "Vendor Record" + response;
-							create_fi_record = Map();
-							if(response.size() > 0)
-							{
-								user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-								info "HRMIS Record" + user;
-								create_fi_record.put("Business_Address",regi_off_add);
-								create_fi_record.put("Address",regi_off_add);
-								create_fi_record.put("Pincode",regi_off_pincode);
-								if(user != null)
-								{
-									create_fi_record.put("FI_Agency_Email",user.get(0).get("Email"));
-									create_fi_record.put("FI_Conducted_By","External");
-									create_fi_record.put("FI_Agency_Manager_Name",response.get(0).get("Manager_Name"));
-									create_fi_record.put("FI_Agency_Name",user.get(0).get("Name"));
-									create_fi_record.put("Owner",user.get(0).get("User_ID"));
-									create_fi_record.put("FI_Manager",user.get(0).get("User_ID"));
-								}
-							}
-							else
-							{
-								create_fi_record.put("Owner",564272000000285001);
-							}
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						is_fi_retrigger_registered_needed = false;
-					}
-					else if(fi_rec.get("Address_Type") == "Branch Office Address")
-					{
-						//branch_off_add + " " + branch_off_pincode;
-						if(branch_off_pincode == fi_rec.getJSON("Pincode"))
-						{
-							create_fi_record = Map();
-							create_fi_record.put("Business_Address",branch_off_add);
-							create_fi_record.put("Address",branch_off_add);
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						else
-						{
-							response = zoho.crm.searchRecords("FI_Vendor_Master","Pincode:equals:" + branch_off_pincode + "");
-							info "Vendor Record" + response;
-							create_fi_record = Map();
-							if(response.size() > 0)
-							{
-								user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-								info "HRMIS Record" + user;
-								create_fi_record.put("Business_Address",branch_off_add);
-								create_fi_record.put("Address",branch_off_add);
-								create_fi_record.put("Pincode",branch_off_pincode);
-								if(user != null)
-								{
-									create_fi_record.put("FI_Agency_Email",user.get(0).get("Email"));
-									create_fi_record.put("FI_Conducted_By","External");
-									create_fi_record.put("FI_Agency_Manager_Name",response.get(0).get("Manager_Name"));
-									create_fi_record.put("FI_Agency_Name",user.get(0).get("Name"));
-									create_fi_record.put("Owner",user.get(0).get("User_ID"));
-									create_fi_record.put("FI_Manager",user.get(0).get("User_ID"));
-								}
-							}
-							else
-							{
-								create_fi_record.put("Owner",564272000000285001);
-							}
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						is_fi_retrigger_branch_needed = false;
-					}
-					else if(fi_rec.get("Address_Type") == "Factory Address")
-					{
-						//factory_off_add + " " + factory_off_pincode;
-						if(factory_off_pincode == fi_rec.getJSON("Pincode"))
-						{
-							create_fi_record = Map();
-							create_fi_record.put("Business_Address",factory_off_add);
-							create_fi_record.put("Address",factory_off_add);
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						else
-						{
-							response = zoho.crm.searchRecords("FI_Vendor_Master","Pincode:equals:" + factory_off_pincode + "");
-							info "Vendor Record" + response;
-							create_fi_record = Map();
-							if(response.size() > 0)
-							{
-								user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-								info "HRMIS Record" + user;
-								create_fi_record.put("Business_Address",factory_off_add);
-								create_fi_record.put("Address",factory_off_add);
-								create_fi_record.put("Pincode",factory_off_pincode);
-								if(user != null)
-								{
-									create_fi_record.put("FI_Agency_Email",user.get(0).get("Email"));
-									create_fi_record.put("FI_Conducted_By","External");
-									create_fi_record.put("FI_Agency_Manager_Name",response.get(0).get("Manager_Name"));
-									create_fi_record.put("FI_Agency_Name",user.get(0).get("Name"));
-									create_fi_record.put("Owner",user.get(0).get("User_ID"));
-									create_fi_record.put("FI_Manager",user.get(0).get("User_ID"));
-								}
-							}
-							else
-							{
-								create_fi_record.put("Owner",564272000000285001);
-							}
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						is_fi_retrigger_factory_needed = false;
-					}
-					else if(fi_rec.get("Address_Type") == "Godown Address")
-					{
-						// godown_add + " " + godown_add_pincode;
-						if(godown_add_pincode == fi_rec.getJSON("Pincode"))
-						{
-							create_fi_record = Map();
-							create_fi_record.put("Business_Address",godown_add);
-							create_fi_record.put("Address",godown_add);
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						else
-						{
-							response = zoho.crm.searchRecords("FI_Vendor_Master","Pincode:equals:" + godown_add_pincode + "");
-							info "Vendor Record" + response;
-							create_fi_record = Map();
-							if(response.size() > 0)
-							{
-								user = zoho.crm.searchRecords("HRMIS","Email:equals:" + response.get(0).get("Email") + "");
-								info "HRMIS Record" + user;
-								create_fi_record.put("Business_Address",godown_add);
-								create_fi_record.put("Pincode",godown_add_pincode);
-								create_fi_record.put("Address",godown_add);
-								if(user != null)
-								{
-									create_fi_record.put("FI_Agency_Email",user.get(0).get("Email"));
-									create_fi_record.put("FI_Conducted_By","External");
-									create_fi_record.put("FI_Agency_Manager_Name",response.get(0).get("Manager_Name"));
-									create_fi_record.put("FI_Agency_Name",user.get(0).get("Name"));
-									create_fi_record.put("Owner",user.get(0).get("User_ID"));
-									create_fi_record.put("FI_Manager",user.get(0).get("User_ID"));
-								}
-							}
-							else
-							{
-								create_fi_record.put("Owner",564272000000285001);
-							}
-							info zoho.crm.updateRecord("Field_Investigation",fi_rec.getJSON("id"),create_fi_record);
-						}
-						is_fi_retrigger_godown_needed = false;
-					}
-				}
-			}
-			try 
-			{
-				//get related PD records
-				pd_related_records = zoho.crm.getRelatedRecords("PD","Accounts",app_rec.getJSON("Account_Name").getJSON("id"));
-				// 			 info pd_related_records;
-				for each  pd_record in pd_related_records
-				{
-					if(pd_record.getJSON("Applicant").getJSON("id") == appid)
-					{
-						info "if";
-						//Business Address
-						if(pd_record.getJSON("Address_Type").equalsIgnoreCase("Business Address") && !pd_record.getJSON("PD_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info "PDs";
-							info pd_record.getJSON("Address_for_PD") + " - " + bus_add;
-							if(pd_record.getJSON("Address_for_PD") == bus_add)
-							{
-								info "PDs1";
-								is_pd_retrigger_business_needed = false;
-							}
-						}
-						//Registered Office Address
-						if(pd_record.getJSON("Address_Type").equalsIgnoreCase("Registered Office Address") && !pd_record.getJSON("PD_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info pd_record.getJSON("Address_for_PD") + " - " + regi_off_add;
-							if(pd_record.getJSON("Address_for_PD") == regi_off_add)
-							{
-								is_pd_retrigger_registered_needed = false;
-							}
-						}
-						//Branch Office Address
-						if(pd_record.getJSON("Address_Type").equalsIgnoreCase("Branch Office Address") && !pd_record.getJSON("PD_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info pd_record.getJSON("Address_for_PD") + " - " + branch_off_add;
-							if(pd_record.getJSON("Address_for_PD") == branch_off_add)
-							{
-								is_pd_retrigger_branch_needed = false;
-							}
-						}
-						//Factory Address
-						if(pd_record.getJSON("Address_Type").equalsIgnoreCase("Factory Address") && !pd_record.getJSON("PD_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info pd_record.getJSON("Address_for_PD") + " - " + factory_off_add;
-							if(pd_record.getJSON("Address_for_PD") == factory_off_add)
-							{
-								is_pd_retrigger_factory_needed = false;
-							}
-						}
-						//Godown Address
-						if(pd_record.getJSON("Address_Type").equalsIgnoreCase("Godown Address") && !pd_record.getJSON("PD_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info pd_record.getJSON("Address_for_PD") + " - " + godown_add;
-							if(pd_record.getJSON("Address_for_PD") == godown_add)
-							{
-								is_pd_retrigger_godown_needed = false;
-							}
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 						info resp;
+							resp = resp.get("data").get("execution_path").get(0).get("response");
+							// 						info resp;
+							resp = ifnull(ifnull(resp.getJSON("response_body"),Map()).getJSON("result"),"");
+							info resp;
+							address_details.put("KYC_Property_Number",ifnull(ifnull(resp.getJSON("propertyDetails"),Map()).getJSON("propertyId"),""));
+							address_details.put("KYC_Property_Bill_state",ifnull(app.getJSON("KYC_Property_Bill_state"),""));
+							address_details.put("KYC_Property_Bill_City",ifnull(app.getJSON("KYC_Property_Bill_City"),""));
+							address_details.put("KYC_Property_Address",ifnull(ifnull(resp.getJSON("propertyDetails"),Map()).getJSON("propertyAddress"),""));
+							address_details.put("KYC_Name_of_the_Owner",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("ownerName"),""));
+							address_details.put("KYC_Pan_No_of_Owner",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("panNo"),""));
+							address_details.put("KYC_Mobile_No_of_the_Owner",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("mobileNo"),""));
+							address_details.put("KYC_Email",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("email"),""));
+							address_details.put("KYC_Billing_Name_of_property",ifnull(ifnull(resp.getJSON("propertyDetails"),Map()).getJSON("BillingName"),""));
+							address_details.put("KYC_Billing_Address_of_property",ifnull(ifnull(resp.getJSON("propertyDetails"),Map()).getJSON("BillingAddress"),""));
+							address_details.put("KYC_Total_Tax",ifnull(ifnull(ifnull(resp.getJSON("taxCalculations"),List()).get(0),Map()).getJSON("totalTax"),""));
+							address_details.put("KYC_Total_Property_Tax_Due",ifnull(ifnull(ifnull(resp.getJSON("taxCalculations"),List()).get(0),Map()).getJSON("totalTaxDue"),""));
+							address_details.put("KYC_Total_Amount_Paid_Rs",ifnull(ifnull(ifnull(resp.getJSON("taxCalculations"),List()).get(0),Map()).getJSON("totalamountPaidRs"),""));
 						}
 					}
-				}
-				//get related FI records
-				fi_related_records = zoho.crm.getRelatedRecords("FI","Accounts",app_rec.getJSON("Account_Name").getJSON("id"));
-				// 			 info fi_related_records;
-				for each  fi_record in fi_related_records
-				{
-					if(fi_record.getJSON("Applicant").getJSON("id") == appid)
-					{
-						//KYC Address
-						if(fi_record.getJSON("Address_Type").equalsIgnoreCase("KYC Address") && !fi_record.getJSON("Case_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info fi_record.getJSON("Kyc_Address") + " - " + kyc_add;
-							if(fi_record.getJSON("Kyc_Address") == kyc_add)
-							{
-								is_fi_retrigger_kyc_needed = false;
-							}
-						}
-						//Communication Address
-						if(fi_record.getJSON("Address_Type").equalsIgnoreCase("Communication Address") && !fi_record.getJSON("Case_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info fi_record.getJSON("Communication_Address") + " - " + com_add;
-							if(fi_record.getJSON("Communication_Address") == com_add)
-							{
-								is_fi_retrigger_comm_needed = false;
-							}
-						}
-						//permanent Address
-						if(fi_record.getJSON("Address_Type").equalsIgnoreCase("Permanent Address") && !fi_record.getJSON("Case_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info fi_record.getJSON("Permanent_Address") + " - " + perm_add;
-							if(fi_record.getJSON("Permanent_Address") == perm_add)
-							{
-								is_fi_retrigger_perm_needed = false;
-							}
-						}
-						//Business Address
-						if(fi_record.getJSON("Address_Type").equalsIgnoreCase("Business Address") && !fi_record.getJSON("PD_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info fi_record.getJSON("Business_Address") + " - " + bus_add;
-							if(fi_record.getJSON("Business_Address") == bus_add)
-							{
-								is_fi_retrigger_business_needed = false;
-							}
-						}
-						//Registered Office Address
-						if(fi_record.getJSON("Address_Type").equalsIgnoreCase("Registered Office Address") && !fi_record.getJSON("PD_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info fi_record.getJSON("Business_Address") + " - " + regi_off_add;
-							if(fi_record.getJSON("Business_Address") == regi_off_add)
-							{
-								is_fi_retrigger_registered_needed = false;
-							}
-						}
-						//Branch Office Address
-						if(fi_record.getJSON("Address_Type").equalsIgnoreCase("Branch Office Address") && !fi_record.getJSON("PD_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info fi_record.getJSON("Business_Address") + " - " + branch_off_add;
-							if(fi_record.getJSON("Business_Address") == branch_off_add)
-							{
-								is_fi_retrigger_branch_needed = false;
-							}
-						}
-						//Factory Address
-						if(fi_record.getJSON("Address_Type").equalsIgnoreCase("Factory Address") && !fi_record.getJSON("PD_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info fi_record.getJSON("Business_Address") + " - " + factory_off_add;
-							if(fi_record.getJSON("Business_Address") == factory_off_add)
-							{
-								is_fi_retrigger_factory_needed = false;
-							}
-						}
-						//Godown Address
-						if(fi_record.getJSON("Address_Type").equalsIgnoreCase("Godown Address") && !fi_record.getJSON("PD_Status").equalsIgnoreCase("Cancelled"))
-						{
-							info fi_record.getJSON("Business_Address") + " - " + godown_add;
-							if(fi_record.getJSON("Business_Address") == godown_add)
-							{
-								is_fi_retrigger_godown_needed = false;
-							}
-						}
-					}
-				}
-			}
-			catch (e)
-			{
-				info "error occured here" + e;
-				emp = Map();
-				emp.put("details",dmp);
-				emp.put("error_message",e.toString());
-				emp.put("action_performed",">Record updating.");
-				info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-			}
-			info "is_pd_retrigger_business_needed" + is_pd_retrigger_business_needed;
-			info "is_pd_retrigger_registered_needed" + is_pd_retrigger_registered_needed;
-			info "is_pd_retrigger_branch_needed" + is_pd_retrigger_branch_needed;
-			info "is_pd_retrigger_factory_needed" + is_pd_retrigger_factory_needed;
-			info "is_pd_retrigger_godown_needed" + is_pd_retrigger_godown_needed;
-			//
-			info "is_fi_retrigger_kyc_needed " + is_fi_retrigger_kyc_needed;
-			info "is_fi_retrigger_comm_needed " + is_fi_retrigger_comm_needed;
-			info "is_fi_retrigger_perm_needed " + is_fi_retrigger_perm_needed;
-			info "is_fi_retrigger_business_needed " + is_fi_retrigger_business_needed;
-			info "is_fi_retrigger_registered_needed " + is_fi_retrigger_registered_needed;
-			info "is_fi_retrigger_branch_needed " + is_fi_retrigger_branch_needed;
-			info "is_fi_retrigger_factory_needed " + is_fi_retrigger_factory_needed;
-			info "is_fi_retrigger_godown_needed " + is_fi_retrigger_godown_needed;
-			//
-			for each  rec in updated_subform
-			{
-				if(rec.get("Address_Type") == "KYC Address")
-				{
-					if(rec.get("Address") == null)
-					{
-						rec.put("Address",kyc_add);
-					}
-					else if(!kyc_add.equalsIgnoreCase(rec.get("Address")))
-					{
-						if(is_fi_retrigger_kyc_needed)
-						{
-							rec.put("Changed",true);
-						}
-						else
-						{
-							rec.put("Changed",false);
-						}
-					}
-				}
-				if(rec.get("Address_Type") == "Communication Address")
-				{
-					info "Comm add" + com_add;
-					info "rec.get(Address)" + rec.get("Address");
-					if(rec.get("Address") == null)
-					{
-						rec.put("Address",com_add);
-					}
-					else if(!com_add.equalsIgnoreCase(rec.get("Address")))
-					{
-						info "Not same" + com_add.equalsIgnoreCase(rec.get("Address"));
-						if(is_fi_retrigger_comm_needed)
-						{
-							rec.put("Changed",true);
-						}
-						else
-						{
-							rec.put("Changed",false);
-						}
-						//rec.put("PD_Retrigger",true);
-					}
-				}
-				if(rec.get("Address_Type") == "Permanent Address")
-				{
-					if(rec.get("Address") == null)
-					{
-						rec.put("Address",perm_add);
-					}
-					else if(!perm_add.equalsIgnoreCase(rec.get("Address")))
-					{
-						if(is_fi_retrigger_comm_needed)
-						{
-							rec.put("Changed",true);
-						}
-						else
-						{
-							rec.put("Changed",false);
-						}
-						//rec.put("PD_Retrigger",true);
-					}
-				}
-				// 			if(rec.get("Address_Type") == "Office Address")
-				// 			{
-				// 				if(rec.get("Address").isNull())
-				// 				{
-				// 					rec.put("Address",app_rec.get("Office_Address"));
-				// 				}
-				// 				else if(app_rec.get("Office_Address") != rec.get("Address"))
-				// 				{
-				// 					rec.put("Changed",true);
-				// 				}
-				// 			}
-				// 			if(rec.get("Address_Type") == "Professional Address")
-				// 			{
-				// 				if(rec.get("Address").isNull())
-				// 				{
-				// 					rec.put("Address",app_rec.get("Professional_Address"));
-				// 				}
-				// 				else if(app_rec.get("Professional_Address") != rec.get("Address"))
-				// 				{
-				// 					rec.put("Changed",true);
-				// 				}
-				// 			}
-				if(rec.get("Address_Type") == "Business Address")
-				{
-					info "Business address";
-					info bus_add;
-					info rec.get("Address");
-					if(rec.get("Address") == null)
-					{
-						rec.put("Address",bus_add);
-					}
-					else if(!bus_add.equalsIgnoreCase(rec.get("Address")))
-					{
-						if(is_fi_retrigger_business_needed)
-						{
-							rec.put("Changed",true);
-						}
-						else
-						{
-							rec.put("Changed",false);
-						}
-						if(is_pd_retrigger_business_needed)
-						{
-							info "PD_Retrigger>>bus";
-							rec.put("PD_Retrigger",true);
-						}
-						else
-						{
-							info "PD_Retrigger>>False";
-							rec.put("PD_Retrigger",false);
-						}
-					}
-				}
-				if(rec.get("Address_Type") == "Registered Office Address")
-				{
-					if(rec.get("Address") == null)
-					{
-						rec.put("Address",regi_off_add);
-					}
-					else if(!regi_off_add.equalsIgnoreCase(rec.get("Address")))
-					{
-						if(is_fi_retrigger_registered_needed)
-						{
-							rec.put("Changed",true);
-						}
-						else
-						{
-							rec.put("Changed",false);
-						}
-						if(is_pd_retrigger_registered_needed)
-						{
-							rec.put("PD_Retrigger",true);
-						}
-						else
-						{
-							info "PD_Retrigger>>False";
-							rec.put("PD_Retrigger",false);
-						}
-					}
-				}
-				if(rec.get("Address_Type") == "Branch Office Address")
-				{
-					if(rec.get("Address") == null)
-					{
-						rec.put("Address",branch_off_add);
-					}
-					else if(!branch_off_add.equalsIgnoreCase(rec.get("Address")))
-					{
-						if(is_fi_retrigger_branch_needed)
-						{
-							rec.put("Changed",true);
-						}
-						else
-						{
-							rec.put("Changed",false);
-						}
-						if(is_pd_retrigger_branch_needed)
-						{
-							rec.put("PD_Retrigger",true);
-						}
-						else
-						{
-							info "PD_Retrigger>>False";
-							rec.put("PD_Retrigger",false);
-						}
-					}
-				}
-				if(rec.get("Address_Type") == "Factory Address")
-				{
-					if(rec.get("Address") == null)
-					{
-						rec.put("Address",factory_off_add);
-					}
-					else if(!factory_off_add.equalsIgnoreCase(rec.get("Address")))
-					{
-						if(is_fi_retrigger_factory_needed)
-						{
-							rec.put("Changed",true);
-						}
-						else
-						{
-							rec.put("Changed",false);
-						}
-						if(is_pd_retrigger_factory_needed)
-						{
-							rec.put("PD_Retrigger",true);
-						}
-						else
-						{
-							info "PD_Retrigger>>False";
-							rec.put("PD_Retrigger",false);
-						}
-					}
-				}
-				if(rec.get("Address_Type") == "Godown Address")
-				{
-					if(rec.get("Address") == null)
-					{
-						rec.put("Address",godown_add);
-					}
-					else if(!godown_add.equalsIgnoreCase(rec.get("Address")))
-					{
-						if(is_fi_retrigger_godown_needed)
-						{
-							rec.put("Changed",true);
-						}
-						else
-						{
-							rec.put("Changed",false);
-						}
-						if(is_pd_retrigger_godown_needed)
-						{
-							rec.put("PD_Retrigger",true);
-						}
-						else
-						{
-							info "PD_Retrigger>>False";
-							rec.put("PD_Retrigger",false);
-						}
-					}
+					info address_details;
 				}
 			}
 		}
-		info "UPDATED SUBFORM>> " + updated_subform;
-		updaterec.put("Addresses_Tracker",updated_subform);
-		//info zoho.crm.updateRecord("Contacts",res.getJSON("id"),{"Addresses_Tracker":updated_subform});
-		//add code to trigger FI / PD if address changed
-	}
-	catch (e)
-	{
-		info e;
-		emp = Map();
-		emp.put("details",dmp);
-		emp.put("error_message",e.toString());
-		emp.put("action_performed",">Record updating.");
-		info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
-	}
-	if(res.get("Applicants_Type") == "Applicant" && res.get("Constitution_Type") == "Sole Proprietor")
-	{
-		updaterec.put("Primary_Applicant_Email",res.get("Personal_Email_ID1"));
-		updaterec.put("Personal_Email_ID",res.get("Personal_Email_ID1"));
-		updaterec.put("Key_Person_Email_ID",res.get("Personal_Email_ID1"));
-	}
-	update = zoho.crm.updateRecord("Contacts",appid,updaterec);
-	info update + "here";
-	try 
-	{
-		info "Entity_Industry_Type==" + res.get("Entity_Industry_Type");
-		if(res.get("Entity_Industry_Type") != null)
+		else
 		{
-			// 		industry = zoho.crm.searchRecords("Industry_Master","(Name:equals:" + res.get("Entity_Industry_Type") + ")");
-			industry = zoho.crm.getRecordById("Industry_Master",res.get("Entity_Industry_Type").get("id"));
-			info industry;
-			// 		if(industry.size() > 0)
-			// 		{
-			updaterec.put("Amber_industry",industry.get("Amber"));
-			// 			updaterec.put("Industry_Margin",industry.get("Margin"));
-			updaterec.put("Negative_Industry",industry.get("Negative_Industries"));
-			// 		}
+			address_details.put("KYC_Address_Proof_Type","");
+			address_details.put("KYC_Address_Ownership_Type","Rented");
 		}
-		info updaterec;
-		update = zoho.crm.updateRecord("Contacts",appid,updaterec);
-		info update;
-	}
-	catch (e)
-	{
-		info "error";
-		emp = Map();
-		emp.put("details",dmp);
-		emp.put("error_message",e.toString());
-		emp.put("action_performed",">Record updating.");
-		info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
+		//communication
+		comm_flag = false;
+		address_details.put("Communication_address_proof_same_as_KYC",app.get("Communication_address_same_as_KYC_address"));
+		address_details.put("Permanent_address_proof_same_as_Communication",app.get("Permanent_address_same_as_Communication_address"));
+		address_details.put("Permanent_address_proof_same_as_KYC",app.get("Permanent_address_same_as_KYC_address"));
+		info ifnull(app.getJSON("Is_Communication_address_is_Rented_or_Owned"),"").toString().len();
+		if(ifnull(app.getJSON("Is_Communication_address_is_Rented_or_Owned"),"").toString().len() > 0)
+		{
+			info "in comm";
+			info ifnull(app.getJSON("Is_Communication_address_is_Rented_or_Owned"),"");
+			address_details.put("Communication_Address_Ownership_Type",ifnull(app.getJSON("Is_Communication_address_is_Rented_or_Owned"),""));
+			if(ifnull(app.getJSON("Is_Communication_address_is_Rented_or_Owned"),"").equalsIgnoreCase("Owned"))
+			{
+				comm_proof = ifnull(app.getJSON("Com_Enter_type_of_ownership_to_be_uploaded"),"");
+				if(!app.get("Communication_address_same_as_KYC_address"))
+				{
+					comm_flag = true;
+				}
+			}
+			else
+			{
+				comm_proof = ifnull(app.getJSON("CA_Enter_Type_of_Rental_Proof_to_Upload"),"");
+				comm_flag = true;
+			}
+			if(comm_proof != null && comm_proof != "" && comm_flag)
+			{
+				api_logger = "";
+				if(comm_proof.equalsIgnoreCase("Electricity Bill"))
+				{
+					api_logger = "ELECTRICITY";
+				}
+				else if(comm_proof.equalsIgnoreCase("Property Tax Receipt") || comm_proof.equalsIgnoreCase("Property or Municipal Tax receipt"))
+				{
+					api_logger = "Property";
+				}
+				else if(comm_proof.equalsIgnoreCase("Telephone bill"))
+				{
+					api_logger = "TELEPHONE";
+				}
+				else if(comm_proof.equalsIgnoreCase("Post-paid mobile phone bill"))
+				{
+					api_logger = "Postpaid mobile Phone Bill";
+				}
+				else if(comm_proof.equalsIgnoreCase("Piped gas bill"))
+				{
+					api_logger = "PNG";
+				}
+				else if(comm_proof.equalsIgnoreCase("Gas cylinder bill"))
+				{
+					api_logger = "LPG";
+				}
+				else if(comm_proof.equalsIgnoreCase("Voter Id"))
+				{
+					api_logger = "Voter Id";
+				}
+				else if(comm_proof.equalsIgnoreCase("Valid passport"))
+				{
+					api_logger = "Passport";
+				}
+				else if(comm_proof.equalsIgnoreCase("Driving License"))
+				{
+					api_logger = "Driving";
+				}
+				info api_logger + "api_logger 123";
+				if(api_logger != "")
+				{
+					details_available = true;
+					// 				info "Communi";
+					address_details.put("Communication_Address_Proof_type",comm_proof);
+					query = "select Response from Logger where (((((Name like '%" + api_logger.replaceAll("[/'\"]","") + "%' and API_Call_Status='Success') and Loan_Application_ID='" + loan_id.replaceAll("[/'\"]","") + "') and Address_Type='Communication') and Applicant_Name='" + name.replaceAll("[/'\"]","") + "') and Type_of_Applicant='" + app_type.replaceAll("[/'\"]","") + "')  order by Created_Time desc limit 0,1";
+					queryMap = Map();
+					queryMap.put("select_query",query);
+					info query;
+					resp = invokeurl
+					[
+						url :"https://www.zohoapis.in/crm/v8/coql"
+						type :POST
+						parameters:queryMap.toString()
+						connection:"zohocrmall"
+					];
+					// 				info "testing---> "+resp.isEmpty();
+					// 				info "testing---> "+resp.size();
+					// 				if(resp.size() >0){
+					// 					info "1";
+					// 				}
+					// 				else{
+					// 										info "0";
+					// 				}
+					if(api_logger.equalsIgnoreCase("Electricity"))
+					{
+						// 					if(ifnull(resp.getJSON("data"),List()).size() > 0)
+						if(ifnull(resp,List()).size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 		info resp;
+							resp = ifnull(ifnull(ifnull(ifnull(ifnull(ifnull(resp.getJSON("data"),Map()).getJSON("execution_path"),List()).get(0),Map()).getJSON("response"),Map()).getJSON("response_body"),Map()).getJSON("result"),"");
+							info resp;
+							address_details.put("CA_Customer_ID_no",ifnull(app.getJSON("Electricity_Customer_ID_No"),""));
+							// 						address_details.put("CA_Customer_ID_no",ifnull(resp.getJSON("consumer_number"),""));
+							address_details.put("CA_Service_Provider_Name",ifnull(app.getJSON("Electricity_Service_Provider_Name"),""));
+							address_details.put("CA_Email_Address",ifnull(resp.getJSON("email_address"),""));
+							address_details.put("CA_Consumer_Name",ifnull(resp.getJSON("consumer_name"),""));
+							address_details.put("CA_Mobile_number",ifnull(resp.getJSON("mobile_number"),""));
+							address_details.put("CA_Address",ifnull(resp.getJSON("address"),""));
+							address_details.put("CA_Total_Amount",ifnull(resp.getJSON("total_amount").replaceAll("Rs. ","").replaceAll(",",""),0));
+							address_details.put("CA_Amount_Payable",ifnull(resp.getJSON("amount_payable"),0).replaceAll("Rs. ","").replaceAll(",",""));
+							address_details.put("CA_Bill_Amount",ifnull(resp.getJSON("bill_amount"),0).replaceAll("Rs. ","").replaceAll(",",""));
+							//CF Fixes
+							// 							if(ifnull(resp.getJSON("bill_date"),"").toString().len() > 0)
+							// 							{
+							// 								//info "bill--> "+resp.getJSON("bill_date");
+							// 								day = resp.getJSON("bill_date").getDay();
+							// 								month = resp.getJSON("bill_date").getMonth();
+							// 								year = resp.getJSON("bill_date").getYear();
+							// 								if(month < 10)
+							// 								{
+							// 									month = "0" + month;
+							// 								}
+							// 								if(day < 10)
+							// 								{
+							// 									day = "0" + day;
+							// 								}
+							// 								//info year+"-"+month+"-"+day;
+							// 								address_details.put("CA_Bill_Due_Date",ifnull(year + "-" + month + "-" + day,""));
+							// 							}
+							if(ifnull(resp.getJSON("bill_due_date"),"").toString().len() > 0)
+							{
+								due_date = ifnull(resp.getJSON("bill_due_date"),"");
+								if(due_date.contains("/"))
+								{
+									delimiter = "/";
+								}
+								else
+								{
+									delimiter = "-";
+								}
+								split_date = due_date.toString().toList(delimiter);
+								address_details.put("CA_Bill_Due_Date",split_date.get(2) + '-' + split_date.get(1) + '-' + split_date.get(0));
+							}
+							//CF Fixes
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("Property"))
+					{
+						if(ifnull(resp,List()).size() > 0)
+						{
+							info resp;
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							info resp;
+							// 								resp=ifnull(ifnull(resp.getJSON("data"),Map()).getJSON("response"),Map());
+							resp = resp.get("data").get("execution_path").get(0).get("response");
+							info resp;
+							resp = ifnull(ifnull(resp.getJSON("response_body"),Map()).getJSON("result"),"");
+							info resp;
+							address_details.put("CA_Property_Number",ifnull(ifnull(resp.getJSON("propertyDetails"),Map()).getJSON("propertyId"),""));
+							address_details.put("CA_Property_Bill_state",ifnull(app.getJSON("Property_Bill_State"),""));
+							address_details.put("CA_Property_Bill_City",ifnull(app.getJSON("Property_Bill_City1"),""));
+							address_details.put("CA_Property_Address",ifnull(ifnull(resp.getJSON("propertyDetails"),Map()).getJSON("propertyAddress"),""));
+							address_details.put("CA_Name_of_the_Owner",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("ownerName"),""));
+							address_details.put("CA_Pan_No_of_Owner",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("panNo"),""));
+							address_details.put("CA_Mobile_No_of_the_Owner",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("mobileNo"),""));
+							address_details.put("CA_Email",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("email"),""));
+							address_details.put("CA_Billing_Name_of_property",ifnull(ifnull(resp.getJSON("propertyDetails"),Map()).getJSON("BillingName"),""));
+							address_details.put("CA_Billing_Address_of_property",ifnull(ifnull(resp.getJSON("propertyDetails"),Map()).getJSON("BillingAddress"),""));
+							address_details.put("CA_Total_Tax",ifnull(ifnull(ifnull(resp.getJSON("taxCalculations"),List()).get(0),Map()).getJSON("totalTax"),""));
+							address_details.put("CA_Total_Property_Tax_Due",ifnull(ifnull(ifnull(resp.getJSON("taxCalculations"),List()).get(0),Map()).getJSON("totalTaxDue"),0));
+							address_details.put("CA_Total_Amount_Paid_Rs",ifnull(ifnull(ifnull(resp.getJSON("taxCalculations"),List()).get(0),Map()).getJSON("totalamountPaidRs"),0));
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("TELEPHONE"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 		info resp;
+							resp = ifnull(ifnull(ifnull(ifnull(ifnull(ifnull(resp.getJSON("data"),Map()).getJSON("execution_path"),List()).get(0),Map()).getJSON("response"),Map()).getJSON("response_body"),Map()).getJSON("result"),"");
+							info resp;
+							address_details.put("CA_LandLine_No",ifnull(resp.getJSON("telephone_no"),"").toList("-").get(1));
+							address_details.put("CA_Landline_Address",ifnull(resp.getJSON("address"),""));
+							address_details.put("CA_Landline_Std_Code",ifnull(resp.getJSON("telephone_no"),"").toList("-").get(0));
+							address_details.put("CA_Landline_User_Name",ifnull(resp.getJSON("name"),""));
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("Postpaid mobile Phone Bill"))
+					{
+						if(ifnull(resp.getJSON("data"),List()).size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 		info resp;
+							resp = ifnull(ifnull(ifnull(ifnull(ifnull(ifnull(resp.getJSON("data"),Map()).getJSON("execution_path"),List()).get(0),Map()).getJSON("response"),Map()).getJSON("response_body"),Map()).getJSON("result"),Map());
+							info resp;
+							// 						info resp.get("connectionStatus");
+							address_details.put("CA_Postpaid_Mobile_No",ifnull(ifnull(resp.getJSON("msisdn"),Map()).getJSON("msisdn"),""));
+							address_details.put("CA_Subscriber_status",ifnull(resp.getJSON("subscriberStatus"),""));
+							address_details.put("CA_Network_Name",ifnull(ifnull(resp.getJSON("currentServiceProvider"),Map()).getJSON("networkName"),""));
+							address_details.put("CA_Country_Name",ifnull(ifnull(resp.getJSON("currentServiceProvider"),Map()).getJSON("countryName"),""));
+							address_details.put("CA_Connection_Type",ifnull(resp.getJSON("connectionType"),""));
+							address_details.put("CA_Is_Ported",ifnull(resp.getJSON("isPorted"),"").toString());
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("LPG"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 		info resp;
+							// 									resp = resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("result");
+							// 						info resp;
+							resp = resp.get("data").get("result");
+							address_details.put("CA_LPG_ID_no",ifnull(resp.getJSON("consumer_no"),""));
+							address_details.put("CA_Consumername",ifnull(resp.getJSON("consumer_name"),""));
+							address_details.put("CA_Consumer_Contact",ifnull(resp.getJSON("consumer_contact"),""));
+							address_details.put("CA_Consumer_Address",ifnull(resp.getJSON("consumer_address"),""));
+							if(ifnull(resp.getJSON("last_booking_date"),"").toString().len() > 0)
+							{
+								address_details.put("CA_Last_Booking_Date",ifnull(resp.getJSON("last_booking_date").toDate(),0));
+							}
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("PNG"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							info "resp=======" + resp;
+							// 							resp = resp.get("statusMessage");
+							if(resp.getJSON("execute") != null)
+							{
+								data = "execute";
+							}
+							else if(resp.getJSON("data") != null)
+							{
+								data = "data";
+							}
+							resp = ifnull(ifnull(resp.getJSON(data),Map()).getJSON("result"),"");
+							// 			resp = resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("result");
+							info "resp1=========" + resp;
+							address_details.put("CA_Consumer_ID",ifnull(app.getJSON("Consumer_ID"),""));
+							address_details.put("CA_BP_Number",ifnull(app.getJSON("BP_Name"),""));
+							address_details.put("CA_LPG_Service_Provider",ifnull(app.getJSON("Service_Provider"),""));
+							address_details.put("CA_Customer_Name",ifnull(resp.getJSON("customer_name"),""));
+							address_details.put("CA_Customer_Address",ifnull(resp.getJSON("customer_address"),""));
+							address_details.put("CA_Mobile",ifnull(resp.getJSON("mobile"),""));
+							if(ifnull(resp.getJSON("mobile"),"") == "-")
+							{
+								address_details.put("CA_Mobile","");
+							}
+							address_details.put("CA_PNG_Email",ifnull(resp.getJSON("email"),""));
+							address_details.put("CA_Bill_No",ifnull(resp.getJSON("bill_no"),""));
+							address_details.put("CA_PNG_Bill_Amount",ifnull(resp.getJSON("bill_amount"),0));
+							address_details.put("CA_Due_Date",resp.get("due_date").toDate());
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("Passport"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 						info "resp=======" + resp;
+							response_body = resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("result");
+							info "passport=====>" + response_body;
+							address_details.put("CA_Passport_No_allocated_for_given_File_Num_DOB",response_body.get("passportNumber").get("passportNumberFromSource").toString());
+							address_details.put("CA_The_given_passport_No_matches_the_num",response_body.get("passportNumber").get("passportNumberMatch").toString());
+							address_details.put("CA_Date_of_application_as_per_source",response_body.get("applicationDate").toString());
+							address_details.put("CA_Name_match_score",response_body.get("name").get("nameScore").toString());
+							address_details.put("CA_Surname_as_per_Source",response_body.get("name").get("surnameFromPassport").toString());
+							address_details.put("CA_Application_type_Normal_or_Tatkaal",response_body.get("typeOfApplication").toString());
+							address_details.put("CA_DOD_or_DOC_Delivery_of_passport",response_body.get("dateOfIssue").get("dispatchedOnFromSource").toString());
+							address_details.put("CA_Whether_given_name_matches_with_name",response_body.get("name").get("nameMatch").toString());
+							address_details.put("CA_Given_Name_First_and_Middle_as_per_source",response_body.get("name").get("nameFromPassport").toString());
+							address_details.put("CA_Whether_DOI_is_within_2_days_of_DOD","");
+							if(response_body.containsKey("dateOfIssue"))
+							{
+								address_details.put("CA_Object_containing_the_dispatch_date","true");
+							}
+							else
+							{
+								address_details.put("CA_Object_containing_the_dispatch_date","false");
+							}
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("Driving"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"");
+							if(resp != "")
+							{
+								resp = resp.toMap();
+								// 																info "resp=======" + resp;
+								// 							response_body = resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("result");
+								// 									info "driving=====>" + response_body;
+								response_body = resp.get("response").get("response_body").get("result");
+								info "driving=====>" + response_body;
+								address_details.put("CA_Driving_License_with_Address",response_body.get("address").get(0).get("completeAddress"));
+								address_details.put("CA_Name_of_Relative_in_DL",response_body.get("father/husband"));
+								address_details.put("CA_Date_of_Birth_of_the_owner",response_body.get("dob"));
+								address_details.put("CA_Validity_of_license_as_per_DL_Tran_or_Non_tran",response_body.get("validity").get("nonTransport"));
+								address_details.put("CA_Validity_of_the_license_for_transport",response_body.get("validity").get("transport"));
+								cov = "";
+								for each  c in response_body.get("covDetails")
+								{
+									cov = cov + c.get("cov") + ",";
+								}
+								address_details.put("CA_Category_of_vehicle",cov);
+								address_details.put("CA_Registered_addresses_as_per_Driving_License",response_body.get("address").get(0).get("completeAddress"));
+								address_details.put("CA_DOI_of_the_Driving_License",response_body.get("issueDate"));
+								address_details.put("CA_Owner_Name_as_per_Driving_License",response_body.get("name"));
+								address_details.put("CA_Blood_Group_of_the_owner",response_body.get("bloodGroup"));
+								address_details.put("CA_Driving_License_Number_of_the_owner",response_body.get("dlNumber"));
+								address_details.put("CA_Validity_of_the_license_for_non_transport",response_body.get("validity").get("nonTransport"));
+								address_details.put("CA_Category_of_DL_is_author_to_along_with_EF_date",response_body.get("covDetails").get(0).get("issueDate"));
+								address_details.put("CA_DOI_of_the_license_or_DL_issue_date",response_body.get("issueDate"));
+								address_details.put("CA_Address_Line_1",response_body.get("address").get(0).get("addressLine1"));
+								address_details.put("CA_State",response_body.get("address").get(0).get("state"));
+								address_details.put("CA_District",response_body.get("address").get(0).get("district"));
+								address_details.put("CA_Complete_Address",response_body.get("address").get(0).get("completeAddress"));
+								address_details.put("CA_Address_Type_Present_Permanent_NA",response_body.get("address").get(0).get("type"));
+								address_details.put("CA_Pin_Code",response_body.get("address").get(0).get("pin").toString());
+								address_details.put("CA_Country",response_body.get("address").get(0).get("country"));
+								// 							address_details.put("CA_Status_of_the_DL_No_as_per_Gov_Records",response_body.get("address").get(0).get("type"));
+								address_details.put("CA_Driving_License_valid_from_date",response_body.get("statusDetails").get("from"));
+								address_details.put("CA_Remarks_for_the_Status",response_body.get("statusDetails").get("remarks"));
+								address_details.put("CA_Details_of_the_Driving_License_Status",response_body.get("status"));
+								address_details.put("CA_Driving_License_valid_to_date",response_body.get("statusDetails").get("to"));
+								if(response_body.containKey("endorsementAndHazardousDetails"))
+								{
+									address_details.put("CA_Initial_Issuing_RTO_for_given_DL",response_body.get("endorsementAndHazardousDetails").get("initialIssuingOffice"));
+									address_details.put("CA_DOV_to_drive_hazardous_vehicle",response_body.get("endorsementAndHazardousDetails").get("hazardousValidTill"));
+									address_details.put("CA_Details_of_Endors_and_Hazards_Validity",response_body.get("endorsementAndHazardousDetails").get("hazardousValidTill"));
+									address_details.put("CA_Detailed_Reason_of_endorsement",response_body.get("endorsementAndHazardousDetails").get("endorsementReason"));
+									address_details.put("CA_DOV_to_drive_vehicle_in_hill_roads",response_body.get("endorsementAndHazardousDetails").get("hillValidTill"));
+								}
+							}
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("Voter ID"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 						info "resp=======" + resp;
+							response_body = resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("result");
+							info "voter=====>" + response_body;
+							address_details.put("CA_Name_of_relative",response_body.get("rln_name"));
+							address_details.put("CA_Relationship_type",response_body.get("rln_type"));
+							address_details.put("CA_Name_of_the_card_holder",response_body.get("name"));
+							address_details.put("CA_Name_of_the_card_holder_name_v1",response_body.get("name_v1"));
+							address_details.put("CA_Name_of_the_card_holder_namev2",response_body.get("name_v2"));
+							address_details.put("CA_Name_of_the_card_holder_name3",response_body.get("name_v3"));
+							address_details.put("CA_Gender_of_the_card_holder",response_body.get("gender"));
+							address_details.put("CA_Assembly_Const_appl_num_of_card_holder",response_body.get("ac_name"));
+							address_details.put("CA_District_of_the_Electoral_Office",response_body.get("district"));
+							address_details.put("CA_State_of_the_registered_Electoral_Office",response_body.get("state"));
+							address_details.put("CA_EPIC_Voter_ID_number_to_be_authenticated",response_body.get("epic_no"));
+							address_details.put("CA_Name_of_the_part_locat_const_appl_to_card_rd",response_body.get("part_name"));
+							address_details.put("CA_Name_of_the_part_in_the_const_app_to_Card_hd",response_body.get("part_name"));
+							address_details.put("CA_Name_of_Relative_in_vernacular_language",response_body.get("rln_name_v1"));
+							address_details.put("CA_Name_of_Relative_in_vernacular_language2",response_body.get("rln_name_v2"));
+							address_details.put("CA_Name_of_Relative_in_vernacular_language3",response_body.get("rln_name_v3"));
+							//address_details.put("CA_Address_pin_code_of_card_holder", response_body.get(""));
+							address_details.put("CA_Section_of_the_const_part_appl_to_the_card_hd",response_body.get("section_no"));
+							address_details.put("CA_State_Code",response_body.get("st_code"));
+							address_details.put("CA_Parliamentary_Const_appl_to_card_holder",response_body.get("pc_name"));
+							address_details.put("CA_DOB_of_Voter_Card_holder_as_per_EPIC_records",response_body.get("dob"));
+							address_details.put("CA_Assembly_Const_appl_to_card_holder",response_body.get("ac_name"));
+							//address_details.put("CA_Polling_Booth_Address_appl_for_the_card_rd", response_body.get(""));
+							address_details.put("CA_Last_date_of_upd_to_rds_again_given_gov_rds",response_body.get("last_update"));
+							address_details.put("CA_Unique_ID_of_the_card_holder",response_body.get("id"));
+							address_details.put("CA_House_num_of_the_residen_of_the_card_holder",response_body.get("house_no"));
+							address_details.put("CA_Lat_Lg_for_polling_booth_appl_to_the_card_hld",response_body.get("ps_lat_long"));
+						}
+					}
+					info address_details;
+				}
+			}
+			else
+			{
+				address_details.put("Communication_Address_Proof_type",null);
+				address_details.put("Communication_Address_Ownership_Type",ifnull(app.getJSON("Is_Communication_address_is_Rented_or_Owned"),""));
+			}
+		}
+		//permanent
+		per_flag = false;
+		if(ifnull(app.getJSON("Is_Permanent_address_is_Rented_or_Owned"),"").toString().len() > 0)
+		{
+			if(ifnull(app.getJSON("Is_Permanent_address_is_Rented_or_Owned"),"").equalsIgnoreCase("Owned"))
+			{
+				per_proof = ifnull(app.getJSON("Permanent_Enter_type_of_ownership_to_be_uploaded"),"");
+				if(!app.get("Permanent_address_same_as_Communication_address") && !app.get("Permanent_address_same_as_KYC_address"))
+				{
+					per_flag = true;
+				}
+			}
+			else
+			{
+				per_proof = ifnull(app.getJSON("PA_Enter_type_of_Rental_Proof_to_Upload"),"");
+				if(!app.get("Permanent_address_same_as_Communication_address"))
+				{
+					per_flag = true;
+				}
+			}
+			if(per_proof != null && per_proof != "" && per_flag)
+			{
+				api_logger = "";
+				if(per_proof.equalsIgnoreCase("Electricity Bill"))
+				{
+					api_logger = "ELECTRICITY";
+				}
+				else if(per_proof.equalsIgnoreCase("Property Tax Receipt") || per_proof.equalsIgnoreCase("Property or Municipal Tax receipt"))
+				{
+					api_logger = "Property";
+				}
+				else if(per_proof.equalsIgnoreCase("Telephone bill"))
+				{
+					api_logger = "TELEPHONE";
+				}
+				else if(per_proof.equalsIgnoreCase("Post-paid mobile phone bill"))
+				{
+					api_logger = "Postpaid mobile Phone Bill";
+				}
+				else if(per_proof.equalsIgnoreCase("Piped gas bill"))
+				{
+					api_logger = "PNG";
+				}
+				else if(per_proof.equalsIgnoreCase("Gas cylinder bill"))
+				{
+					api_logger = "LPG";
+				}
+				else if(per_proof.equalsIgnoreCase("Voter Id"))
+				{
+					api_logger = "Voter Id";
+				}
+				else if(per_proof.equalsIgnoreCase("Valid passport"))
+				{
+					api_logger = "Passport";
+				}
+				else if(per_proof.equalsIgnoreCase("Driving License"))
+				{
+					api_logger = "Driving";
+				}
+				if(api_logger != "")
+				{
+					details_available = true;
+					address_details.put("Permanent_Address_Proof_type",per_proof);
+					address_details.put("Permanent_Address_Ownership_Type",ifnull(app.getJSON("Is_Permanent_address_is_Rented_or_Owned"),""));
+					query = "select Response from Logger where (((((Name like '%" + api_logger.replaceAll("[/'\"]","") + "%' and API_Call_Status='Success') and Loan_Application_ID='" + loan_id.replaceAll("[/'\"]","") + "') and Address_Type='Permanent') and Applicant_Name='" + name.replaceAll("[/'\"]","") + "') and Type_of_Applicant='" + app_type.replaceAll("[/'\"]","") + "')  order by Created_Time desc limit 0,1";
+					queryMap = Map();
+					queryMap.put("select_query",query);
+					// info query;
+					resp = invokeurl
+					[
+						url :"https://www.zohoapis.in/crm/v8/coql"
+						type :POST
+						parameters:queryMap.toString()
+						connection:"zohocrmall"
+					];
+					info resp;
+					if(api_logger.equalsIgnoreCase("Electricity"))
+					{
+						//if(resp.get("data").size() > 0)
+						if(resp.size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 		info resp;
+							resp = ifnull(ifnull(ifnull(ifnull(ifnull(ifnull(resp.getJSON("data"),Map()).getJSON("execution_path"),List()).get(0),Map()).getJSON("response"),Map()).getJSON("response_body"),Map()).getJSON("result"),"");
+							info resp;
+							address_details.put("PA_Customer_ID_no",ifnull(app.getJSON("Electricity_CustomerID_No"),""));
+							// 						address_details.put("PA_Customer_ID_no",ifnull(resp.getJSON("consumer_number"),""));
+							address_details.put("PA_Service_Provider_Name",ifnull(app.getJSON("Electricity_Service_Provider"),""));
+							address_details.put("PA_Email_Address",ifnull(resp.getJSON("email_address"),""));
+							address_details.put("PA_Consumer_Name",ifnull(resp.getJSON("consumer_name"),""));
+							address_details.put("PA_Mobile_number",ifnull(resp.getJSON("mobile_number"),""));
+							address_details.put("PA_Address",ifnull(resp.getJSON("address"),""));
+							address_details.put("PA_Total_Amount",ifnull(resp.getJSON("total_amount"),""));
+							address_details.put("PA_Amount_Payable",ifnull(resp.getJSON("amount_payable"),"0").replaceAll("Rs. ","").replaceAll(",",""));
+							address_details.put("PA_Bill_Amount",ifnull(resp.getJSON("bill_amount"),"0").replaceAll("Rs. ","").replaceAll(",",""));
+							//CF Fixes
+							// 							if(ifnull(resp.getJSON("bill_date"),"").toString().len() > 0)
+							// 							{
+							// 								address_details.put("PA_Bill_Due_Date",ifnull(resp.getJSON("bill_date"),""));
+							// 							}
+							if(ifnull(resp.getJSON("bill_due_date"),"").toString().len() > 0)
+							{
+								due_date = ifnull(resp.getJSON("bill_due_date"),"");
+								if(due_date.contains("/"))
+								{
+									delimiter = "/";
+								}
+								else
+								{
+									delimiter = "-";
+								}
+								split_date = due_date.toString().toList(delimiter);
+								address_details.put("PA_Bill_Due_Date",split_date.get(2) + '-' + split_date.get(1) + '-' + split_date.get(0));
+							}
+							//CF Fixes
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("Property"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 		info resp;
+							resp = ifnull(ifnull(resp.getJSON("response_body"),Map()).getJSON("result"),Map());
+							info resp;
+							address_details.put("PA_Property_Number",ifnull(ifnull(resp.getJSON("propertyDetails"),Map()).getJSON("propertyId"),""));
+							address_details.put("PA_Property_Bill_state",ifnull(app.getJSON("Property_Bill_State"),""));
+							address_details.put("PA_Property_Bill_City",ifnull(app.getJSON("Property_Bill_City"),""));
+							address_details.put("PA_Property_Address",ifnull(ifnull(resp.getJSON("propertyDetails"),Map()).getJSON("propertyAddress"),""));
+							address_details.put("PA_Name_of_the_Owner",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("ownerName"),""));
+							address_details.put("PA_Pan_No_of_Owner",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("panNo"),""));
+							address_details.put("PA_Mobile_No_of_the_Owner",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("mobileNo"),""));
+							address_details.put("PA_Email",ifnull(ifnull(ifnull(resp.getJSON("ownerDetails"),List()).get(0),Map()).getJSON("email"),""));
+							address_details.put("PA_Billing_Name_of_property",ifnull(resp.getJSON("BillingName"),""));
+							address_details.put("PA_Billing_Address_of_property",ifnull(resp.getJSON("BillingAddress"),""));
+							address_details.put("PA_Total_Tax",ifnull(ifnull(ifnull(resp.getJSON("taxCalculations"),List()).get(0),Map()).getJSON("totalTax"),""));
+							address_details.put("PA_Total_Property_Tax_Due",ifnull(ifnull(ifnull(resp.getJSON("taxCalculations"),List()).get(0),Map()).getJSON("totalTaxDue"),0));
+							address_details.put("PA_Total_Amount_Paid_Rs",ifnull(ifnull(ifnull(resp.getJSON("taxCalculations"),List()).get(0),Map()).getJSON("totalamountPaidRs"),0));
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("TELEPHONE"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 		info resp;
+							resp = ifnull(ifnull(ifnull(ifnull(ifnull(ifnull(resp.getJSON("data"),Map()).getJSON("execution_path"),List()).get(0),Map()).getJSON("response"),Map()).getJSON("response_body"),Map()).getJSON("result"),"");
+							info resp;
+							address_details.put("PA_LandLine_No",ifnull(resp.getJSON("telephone_no"),"").toList("-").get(1));
+							address_details.put("PA_Landline_Address",ifnull(resp.getJSON("address"),""));
+							address_details.put("PA_Landline_Std_Code",ifnull(resp.getJSON("telephone_no"),"").toList("-").get(0));
+							address_details.put("PA_Landline_User_Name",ifnull(resp.getJSON("name"),""));
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("Postpaid mobile Phone Bill"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 		info resp;
+							resp = ifnull(ifnull(ifnull(ifnull(ifnull(ifnull(resp.getJSON("data"),Map()).getJSON("execution_path"),List()).get(0),Map()).getJSON("response"),Map()).getJSON("response_body"),Map()).getJSON("result"),"");
+							info resp;
+							info resp.get("connectionStatus");
+							address_details.put("PA_Postpaid_Mobile_No",ifnull(ifnull(resp.getJSON("msisdn"),Map()).getJSON("msisdn"),""));
+							address_details.put("PA_Subscriber_status",ifnull(resp.getJSON("subscriberStatus"),""));
+							address_details.put("PA_Network_Name",ifnull(ifnull(resp.getJSON("currentServiceProvider"),Map()).getJSON("networkName"),""));
+							address_details.put("PA_Country_Name",ifnull(ifnull(resp.getJSON("currentServiceProvider"),Map()).getJSON("countryName"),""));
+							address_details.put("PA_Connection_Type",ifnull(resp.getJSON("connectionType"),""));
+							address_details.put("PA_Is_Ported",ifnull(resp.getJSON("isPorted"),false).toString());
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("LPG"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 		info resp;
+							// 			resp = resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("result");
+							info resp;
+							resp = ifnull(ifnull(resp.getJSON("execute"),Map()).getJSON("result"),Map());
+							address_details.put("PA_LPG_ID_no",ifnull(resp.getJSON("consumer_no"),""));
+							address_details.put("PA_Consumername",ifnull(resp.getJSON("consumer_name"),""));
+							address_details.put("PA_Consumer_Contact",ifnull(resp.getJSON("consumer_contact"),""));
+							address_details.put("PA_Consumer_Address",ifnull(resp.getJSON("consumer_address"),""));
+							if(ifnull(resp.getJSON("last_booking_date"),"").toString().len() > 0)
+							{
+								address_details.put("PA_Last_Booking_Date",ifnull(resp.getJSON("last_booking_date"),"").toDate());
+							}
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("PNG"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 		info resp;
+							if(resp.getJSON("execute") != null)
+							{
+								data = "execute";
+							}
+							else if(resp.getJSON("data") != null)
+							{
+								data = "data";
+							}
+							resp = ifnull(ifnull(resp.getJSON(data),Map()).getJSON("result"),Map());
+							// 			resp = resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("result");
+							info resp;
+							address_details.put("PA_Consumer_ID",ifnull(resp.getJSON("consumer_id"),""));
+							address_details.put("PA_BP_Number",ifnull(app.getJSON("BP_Name"),""));
+							address_details.put("PA_PNG_Service_Provider",ifnull(app.getJSON("Service_Provider"),""));
+							address_details.put("PA_Customer_Name",ifnull(resp.getJSON("customer_name"),""));
+							address_details.put("PA_Customer_Address",ifnull(resp.getJSON("customer_address"),""));
+							address_details.put("PA_Mobile",ifnull(resp.getJSON("mobile"),""));
+							if(ifnull(resp.getJSON("mobile"),"") == "-")
+							{
+								address_details.put("PA_Mobile","");
+							}
+							address_details.put("PA_PNG_Email",ifnull(resp.getJSON("email"),""));
+							address_details.put("PA_Bill_No",ifnull(resp.getJSON("bill_no"),""));
+							address_details.put("PA_PNG_Bill_Amount",ifnull(resp.getJSON("bill_amount"),""));
+							if(ifnull(resp.getJSON("due_date"),"").toString().len() > 0)
+							{
+								address_details.put("PA_Due_Date",resp.getJSON("due_date").toDate());
+							}
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("Passport"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 						info "resp=======" + resp;
+							response_body = resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("result");
+							info "passport=====>" + response_body;
+							address_details.put("PA_Passport_No_allocated_for_File_Num_and_DOB",response_body.get("passportNumber").get("passportNumberFromSource").toString());
+							address_details.put("PA_The_given_passport_No_matches_the_num",response_body.get("passportNumber").get("passportNumberMatch").toString());
+							address_details.put("PA_Date_of_application_as_per_source",response_body.get("applicationDate").toString());
+							address_details.put("PA_Name_match_score",response_body.get("name").get("nameScore").toString());
+							address_details.put("PA_Surname_as_per_Source",response_body.get("name").get("surnameFromPassport").toString());
+							address_details.put("PA_Application_type_Normal_or_Tatkaal",response_body.get("typeOfApplication").toString());
+							address_details.put("PA_DOD_or_DOC_Delivery_of_passport",response_body.get("dateOfIssue").get("dispatchedOnFromSource").toString());
+							address_details.put("PA_Whether_given_name_matches_with_name",response_body.get("name").get("nameMatch").toString());
+							address_details.put("PA_Given_Name_First_and_Middle_as_per_source",response_body.get("name").get("nameFromPassport").toString());
+							address_details.put("PA_Whether_DOI_is_within_2_days_of_DODEdit","");
+							if(response_body.containsKey("dateOfIssue"))
+							{
+								address_details.put("PA_Object_containing_the_dispatch_date","true");
+							}
+							else
+							{
+								address_details.put("PA_Object_containing_the_dispatch_date","false");
+							}
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("Voter ID"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 						info "resp=======" + resp;
+							response_body = resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("result");
+							info "voter=====>" + response_body;
+							address_details.put("PA_Name_of_Relative",response_body.get("rln_name"));
+							address_details.put("PA_Relationship_type",response_body.get("rln_type"));
+							address_details.put("PA_Name_of_the_card_holder",response_body.get("name"));
+							address_details.put("PA_Name_of_the_card_holder_NameV1",response_body.get("name_v1"));
+							address_details.put("PA_Name_of_the_card_holder_NameV2",response_body.get("name_v2"));
+							address_details.put("PA_Name_of_the_card_holder_NameV3",response_body.get("name_v3"));
+							address_details.put("PA_Gender_of_the_card_holder",response_body.get("gender"));
+							address_details.put("PA_Assembly_Const_appl_num_of_card_holder",response_body.get("ac_name"));
+							address_details.put("PA_District_of_the_Electoral_Office",response_body.get("district"));
+							address_details.put("PA_State_of_the_registered_Electoral_Office",response_body.get("state"));
+							address_details.put("PA_EPIC_Voter_ID_Num_to_be_authenticated",response_body.get("epic_no"));
+							address_details.put("PA_Name_of_the_part_in_the_const_app_to_Card_hd",response_body.get("part_name"));
+							address_details.put("PA_Name_of_the_part_in_the_const_app_to_Card_hd",response_body.get("part_name"));
+							address_details.put("PA_Name_of_Relative_in_vernacular_language_1",response_body.get("rln_name_v1"));
+							address_details.put("PA_Name_of_Relative_in_vernacular_language2",response_body.get("rln_name_v2"));
+							address_details.put("PA_Name_of_Relative_in_vernacular_language3",response_body.get("rln_name_v3"));
+							//address_details.put("CA_Address_pin_code_of_card_holder", response_body.get(""));
+							address_details.put("PA_Section_of_the_const_part_appl_to_the_card_ho",response_body.get("section_no"));
+							address_details.put("PA_State_Code",response_body.get("st_code"));
+							address_details.put("PA_Parliamentary_Const_appl_to_card_holder",response_body.get("pc_name"));
+							// 						address_details.put("CA_DOB_of_Voter_Card_holder_as_per_EPIC_records",response_body.get("dob"));
+							address_details.put("PA_Assembly_Const_appl_to_card_holder",response_body.get("ac_name"));
+							//address_details.put("CA_Polling_Booth_Address_appl_for_the_card_rd", response_body.get(""));
+							// 						address_details.put("CA_Last_date_of_upd_to_rds_again_given_gov_rds",response_body.get("last_update"));
+							address_details.put("PA_Unique_ID_of_the_card_holder",response_body.get("id"));
+							address_details.put("PA_House_num_of_the_residen_of_the_card_holder",response_body.get("house_no"));
+							address_details.put("PA_Lat_Long_for_the_polling_booth_appl_to_the_ca",response_body.get("ps_lat_long"));
+						}
+					}
+					else if(api_logger.equalsIgnoreCase("Driving"))
+					{
+						if(resp.get("data").size() > 0)
+						{
+							resp = ifnull(ifnull(ifnull(resp.getJSON("data"),List()).get(0),Map()).getJSON("Response"),"").toMap();
+							// 																info "resp=======" + resp;
+							// 							response_body = resp.get("data").get("execution_path").get(0).get("response").get("response_body").get("result");
+							// 									info "driving=====>" + response_body;
+							response_body = resp.get("response").get("response_body").get("result");
+							info "driving=====>" + response_body;
+							// 							address_details.put("CA_Driving_License_with_Address",response_body.get("address").get(0).get("completeAddress"));
+							address_details.put("PA_Name_of_Relative",response_body.get("father/husband"));
+							address_details.put("PA_Date_of_Birth_of_the_owner",response_body.get("dob"));
+							address_details.put("PA_Validity_of_license_as_per_DL_Tran_or_Non_tran",response_body.get("validity").get("nonTransport"));
+							address_details.put("PA_Validity_of_the_license_for_transport",response_body.get("validity").get("transport"));
+							cov = "";
+							for each  c in response_body.get("covDetails")
+							{
+								cov = cov + c.get("cov") + ",";
+							}
+							address_details.put("PA_Category_of_vehicle",cov);
+							address_details.put("PA_Registered_addresses_as_per_Driving_License",response_body.get("address").get(0).get("completeAddress"));
+							address_details.put("PA_DOI_of_the_Driving_License",response_body.get("issueDate"));
+							address_details.put("PA_Owner_Name_as_per_Driving_License",response_body.get("name"));
+							address_details.put("PA_Blood_Group_of_the_owner",response_body.get("bloodGroup"));
+							address_details.put("PA_Driving_License_Number_of_the_owner",response_body.get("dlNumber"));
+							address_details.put("PA_Validity_of_the_license_for_non_transport",response_body.get("validity").get("nonTransport"));
+							address_details.put("PA_Category_of_DL_is_author_to_along_with_EF_date",response_body.get("covDetails").get(0).get("issueDate"));
+							address_details.put("PA_DOI_of_the_license_or_DL_issue_date",response_body.get("issueDate"));
+							address_details.put("PA_Address_Line_1",response_body.get("address").get(0).get("addressLine1"));
+							address_details.put("PA_State",response_body.get("address").get(0).get("state"));
+							address_details.put("PA_District",response_body.get("address").get(0).get("district"));
+							address_details.put("PA_Complete_Address",response_body.get("address").get(0).get("completeAddress"));
+							address_details.put("PA_Address_Type_Present_Permanent_NA",response_body.get("address").get(0).get("type"));
+							address_details.put("PA_Pin_Code",response_body.get("address").get(0).get("pin").toString());
+							address_details.put("PA_Country",response_body.get("address").get(0).get("country"));
+							// 							address_details.put("CA_Status_of_the_DL_No_as_per_Gov_Records",response_body.get("address").get(0).get("type"));
+							address_details.put("PA_Driving_License_valid_from_date",response_body.get("statusDetails").get("from"));
+							address_details.put("PA_Remarks_for_the_Status",response_body.get("statusDetails").get("remarks"));
+							address_details.put("PA_Details_of_the_Driving_License_Status",response_body.get("status"));
+							address_details.put("PA_Driving_License_valid_to_date",response_body.get("statusDetails").get("to"));
+							if(response_body.containKey("endorsementAndHazardousDetails"))
+							{
+								address_details.put("PA_Initial_Issuing_RTO_for_given_DL",response_body.get("endorsementAndHazardousDetails").get("initialIssuingOffice"));
+								address_details.put("PA_DOV_to_drive_hazardous_vehicle",response_body.get("endorsementAndHazardousDetails").get("hazardousValidTill"));
+								address_details.put("PA_Details_of_Endors_and_Hazards_Validity",response_body.get("endorsementAndHazardousDetails").get("hazardousValidTill"));
+								address_details.put("PA_Detailed_Reason_of_endorsement",response_body.get("endorsementAndHazardousDetails").get("endorsementReason"));
+								address_details.put("PA_DOV_to_drive_vehicle_in_hill_roads",response_body.get("endorsementAndHazardousDetails").get("hillValidTill"));
+							}
+						}
+					}
+					info address_details;
+				}
+				else
+				{
+					address_details.put("Permanent_Address_Proof_type",null);
+					address_details.put("Permanent_Address_Ownership_Type",ifnull(app.getJSON("Is_Permanent_address_is_Rented_or_Owned"),""));
+				}
+			}
+		}
+		text = text + "test ---> " + address_details;
+		info address_details;
+		if(details_available)
+		{
+			info "update";
+			if(state_of_record.equalsIgnoreCase("update"))
+			{
+				info zoho.crm.updateRecord("Address_Details",update_rec_id,address_details);
+			}
+			else
+			{
+				info zoho.crm.createRecord("Address_Details",address_details,{"trigger":{"workflow"}});
+			}
+		}
 	}
 }
 catch (e)
 {
+	dmp = Map();
+	dmp.put("From","Deluge Function");
+	dmp.put("Function Name","Address Details");
+	dmp.put("Name","Address_Details");
 	emp = Map();
 	emp.put("details",dmp);
 	emp.put("error_message",e.toString());
-	emp.put("action_performed",">Overall catch.");
+	emp.put("action_performed","Address_Details > record creating > record updating.");
+	info emp;
 	info standalone.Client_Script_Assistance_Error_message(emp,"Error_Message");
 }
 }
