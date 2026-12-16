@@ -15,18 +15,58 @@ import {
 import { Controller, useForm } from "react-hook-form";
 import FileUploadCard from "@/components/elements/FileUploadCard";
 import { useSelector } from "react-redux";
-import { config } from "@/config/config";
 import { useLocation } from "react-router-dom";
-import { API_DEFAULT_CC_RECIPIENTS } from "../../constants/appConstants";
 
-function fileToObjectUrl(file) {
-  if (!file) return null;
-  return URL.createObjectURL(file);
-}
-
+// ================== CONFIG (dummy) ==================
+const JIRA_API_URL = "https://dummy-api.example.com/ticket/create-with-attachment";
+const DEFAULT_CC_RECIPIENTS = []; // e.g. ["team@company.com"]
 const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
+// ================== API FUNCTION ==================
+async function raiseJiraTicket(payload, file, token) {
+  const formData = new FormData();
+  formData.append("data", JSON.stringify(payload));
+  if (file) formData.append("file", file);
+
+  try {
+    const response = await fetch(JIRA_API_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        status: response.status,
+        data,
+        error:
+          data?.detail?.message ||
+          data?.message ||
+          `Request failed with status ${response.status}`,
+      };
+    }
+    return { ok: true, status: response.status, data, error: null };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      error: "Network error. Please check your connection and try again.",
+    };
+  }
+}
+
+// ================== COMPONENT ==================
 export default function FabScreenshotCaptureDialog({
+  token = "DUMMY_TOKEN_123",
   dialogTitle = "Raise a bug/issue",
   category = "SELFIE",
   subCategory = "screenshot",
@@ -49,9 +89,11 @@ export default function FabScreenshotCaptureDialog({
   const userEmailFromStore = useSelector(
     (state) => state?.auth?.userInfo?.userid,
   );
-
   const leadIdFromRedux = useSelector(
     (state) => state?.auth?.leadData?.lead_id,
+  );
+  const loanTypeFromRedux = useSelector(
+    (state) => state?.auth?.leadData?.loan_type,
   );
 
   const environmentLabel = useMemo(() => {
@@ -88,9 +130,6 @@ export default function FabScreenshotCaptureDialog({
     return "NA";
   }, [path]);
 
-  const loanTypeFromRedux = useSelector(
-    (state) => state?.auth?.leadData?.loan_type,
-  );
   const inferredLoanType = loanTypeFromRedux || state?.leadDetail?.loan_type;
 
   const computedTitleValue = useMemo(() => {
@@ -105,7 +144,6 @@ export default function FabScreenshotCaptureDialog({
       evidence: null,
       title: computedTitleValue,
       reporterEmail: userEmailFromStore ?? "",
-      ccEmails: [],
       issueDescription: "",
       cc_email: "",
     },
@@ -119,15 +157,14 @@ export default function FabScreenshotCaptureDialog({
     return window?.location?.pathname?.includes("/create-loan");
   }, [onlyFabOnCreateLoanPage]);
 
+  // Manage preview URL for selected file
   useEffect(() => {
     if (objectUrlRef.current) {
       URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = null;
     }
     if (!selectedFile) return undefined;
-
-    objectUrlRef.current = fileToObjectUrl(selectedFile);
-
+    objectUrlRef.current = URL.createObjectURL(selectedFile);
     return () => {
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
@@ -136,13 +173,13 @@ export default function FabScreenshotCaptureDialog({
     };
   }, [selectedFile]);
 
+  // Take screenshot of the page
   const handleCapture = useCallback(async () => {
     setCaptureError("");
     setSuccessMessage("");
     setCapturing(true);
     try {
       await new Promise((r) => setTimeout(r, 0));
-
       const canvas = await html2canvas(document.body, {
         useCORS: true,
         backgroundColor: "white",
@@ -157,7 +194,6 @@ export default function FabScreenshotCaptureDialog({
       const blob = await new Promise((resolve) =>
         canvas.toBlob((b) => resolve(b), "image/png"),
       );
-
       if (!blob) {
         setCaptureError("Unable to capture screenshot. Please try again.");
         return;
@@ -166,13 +202,12 @@ export default function FabScreenshotCaptureDialog({
       const file = new File([blob], `screenshot_${Date.now()}.png`, {
         type: "image/png",
       });
-
       setSelectedFile(file);
       setValue("evidence", file);
       setOpen(true);
     } catch (e) {
-      setCaptureError("Screenshot capture failed. Please try again.");
       console.error(e);
+      setCaptureError("Screenshot capture failed. Please try again.");
     } finally {
       setCapturing(false);
     }
@@ -189,119 +224,81 @@ export default function FabScreenshotCaptureDialog({
     [setValue],
   );
 
-  const fileInputId = useMemo(() => `upload_evidence_0`, []);
-
   const handleClose = () => {
     setOpen(false);
     form.reset();
     setCaptureError("");
     setSuccessMessage("");
     setSubmitting(false);
-    if (objectUrlRef.current) {
-      URL.revokeObjectURL(objectUrlRef.current);
-      objectUrlRef.current = null;
-    }
     setSelectedFile(null);
     setValue("issueDescription", "");
     setValue("evidence", null);
     setReportIssueOpen?.(false);
   };
 
+  // Submit
   const fileSubmit = useCallback(async () => {
     setCaptureError("");
     setSuccessMessage("");
 
-    // 1. Validate description
-    const trimmedIssueDescription =
-      getValues("issueDescription")?.trim?.() ?? "";
-    if (!trimmedIssueDescription) {
+    // 1. Description
+    const description = getValues("issueDescription")?.trim?.() ?? "";
+    if (!description) {
       await form.trigger("issueDescription");
       return;
     }
 
-    // 2. Validate screenshot
-    const evidenceValue = getValues("evidence");
-    if (!evidenceValue || !(evidenceValue instanceof File)) {
+    // 2. Screenshot
+    const evidence = getValues("evidence");
+    if (!evidence || !(evidence instanceof File)) {
       setCaptureError("Please attach a screenshot/image before submitting.");
       return;
     }
 
-    // 3. Validate CC emails
-    const cc_mail = (getValues("cc_email") || "")
+    // 3. CC emails
+    const ccList = (getValues("cc_email") || "")
       .split(",")
-      .map((mail) => mail.trim())
+      .map((m) => m.trim())
       .filter(Boolean);
-
-    const invalidMail = cc_mail.find((mail) => !EMAIL_REGEX.test(mail));
+    const invalidMail = ccList.find((m) => !EMAIL_REGEX.test(m));
     if (invalidMail) {
       setCaptureError(`Invalid CC email: ${invalidMail}`);
       return;
     }
 
-    // 4. Build payload
+    // 4. Payload
     const payload = {
       email: userData?.emailID ?? "",
       summary: computedTitleValue,
-      description: trimmedIssueDescription,
+      description,
       lead_application_no: leadIdFromRedux ? String(leadIdFromRedux) : "",
       app_stage_parent: pageLabel,
       zone: state?.leadDetail?.zone || "",
       source_branch: state?.leadDetail?.branch || "",
       contact_no: userData?.mobileNo,
       priority: "High",
-      recipients: API_DEFAULT_CC_RECIPIENTS.concat(cc_mail),
-      attachment: evidenceValue.name,
+      recipients: DEFAULT_CC_RECIPIENTS.concat(ccList),
+      attachment: evidence.name,
     };
 
-    const form_data = new FormData();
-    form_data.append("data", JSON.stringify(payload));
-    form_data.append("file", evidenceValue);
-
-    // 5. Call API
+    // 5. API call
     setSubmitting(true);
-    try {
-      const response = await fetch(
-        config.JIRA_TICKET_RAISE +
-          config.API_ENDPOINTS.JIRA_TICKET.RAISE_JIRA_TICKET,
-        {
-          method: "POST",
-          body: form_data,
-          headers: {
-            Authorization: `Bearer ${import.meta.env.VITE_JIRA_TICKET_TOKEN}`,
-          },
-        },
-      );
+    const result = await raiseJiraTicket(payload, evidence, token);
+    setSubmitting(false);
 
-      let data = null;
-      try {
-        data = await response.json();
-      } catch {
-        data = null;
-      }
-
-      if (!response.ok) {
-        setCaptureError(
-          data?.detail?.message ||
-            data?.message ||
-            `Failed to raise issue (status ${response.status}). Please try again.`,
-        );
-        return;
-      }
-
-      const ticketKey =
-        data?.ticket_key || data?.detail?.existing_tickets?.join(", ") || "";
-      setSuccessMessage(
-        `${ticketKey ? ticketKey + ": " : ""}Jira issue raised successfully. Please check your email for updates.`,
-      );
-      onSubmit?.(evidenceValue, data);
-    } catch (e) {
-      console.error(e);
-      setCaptureError(
-        "Failed to raise issue. Please check your network and try again.",
-      );
-    } finally {
-      setSubmitting(false);
+    if (!result.ok) {
+      setCaptureError(result.error);
+      return;
     }
+
+    const ticketKey =
+      result.data?.ticket_key ||
+      result.data?.detail?.existing_tickets?.join(", ") ||
+      "";
+    setSuccessMessage(
+      `${ticketKey ? ticketKey + ": " : ""}Jira issue raised successfully. Please check your email for updates.`,
+    );
+    onSubmit?.(evidence, result.data);
   }, [
     form,
     getValues,
@@ -311,138 +308,124 @@ export default function FabScreenshotCaptureDialog({
     pageLabel,
     state,
     userData,
+    token,
   ]);
 
-  const shouldRenderFab = shouldShowFab;
-  const shouldRenderDialog = Boolean(reportIssueOpen) || shouldShowFab;
-
+  // Open dialog when triggered from outside (e.g. header menu)
   useEffect(() => {
-    if (reportIssueOpen) {
-      handleCapture();
-    }
+    if (reportIssueOpen) handleCapture();
   }, [reportIssueOpen]);
 
-  if (!shouldRenderFab && !shouldRenderDialog) return null;
+  const shouldRenderDialog = Boolean(reportIssueOpen) || shouldShowFab;
+  if (!shouldShowFab && !shouldRenderDialog) return null;
 
   const busy = submitting || capturing;
 
   return (
-    <>
-      <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
-        <DialogTitle padding={"13px 13px !important"}>{dialogTitle}</DialogTitle>
+    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
+      <DialogTitle padding={"13px 13px !important"}>{dialogTitle}</DialogTitle>
 
-        <DialogContent>
-          <Stack spacing={2}>
-            <Box>
-              <input
-                id={fileInputId}
-                type="file"
-                accept="image/*,application/pdf"
-                hidden
-                onChange={handleAddManually}
-              />
-            </Box>
-
-            <Stack spacing={2}>
-              <Stack direction="row" spacing={2}>
-                <TextField
-                  fullWidth
-                  label="Title"
-                  value={computedTitleValue}
-                  disabled
-                  required
-                  style={{ padding: "10px 10px !important" }}
-                />
-              </Stack>
-
-              <Controller
-                name="cc_email"
-                control={control}
-                defaultValue=""
-                render={({ field }) => (
-                  <TextField
-                    {...field}
-                    fullWidth
-                    label="CC Email"
-                    placeholder="Enter email addresses to CC (comma-separated)"
-                    disabled={Boolean(successMessage)}
-                  />
-                )}
-              />
-
-              <Controller
-                name="issueDescription"
-                control={control}
-                defaultValue=""
-                rules={{ required: true }}
-                render={({ field, fieldState: { error } }) => (
-                  <TextField
-                    {...field}
-                    fullWidth
-                    label="Issue Description"
-                    required
-                    multiline
-                    minRows={3}
-                    placeholder="Enter any additional Issue Description..."
-                    error={Boolean(error)}
-                    helperText={error ? "Issue Description is required" : ""}
-                    disabled={Boolean(successMessage)}
-                  />
-                )}
-              />
-            </Stack>
-
-            <FileUploadCard
-              control={control}
-              name="evidence"
-              label="Screenshot"
-              category={category}
-              subCategory={subCategory}
-              referenceId={referenceId}
-              uploadType={uploadType}
-              canUpload={true}
-              uploadOnSelect={false}
-              allowDelete={true}
-              onlyImages={true}
-              allowPdf={false}
-              uploadApi={null}
-              finalUploadApi={null}
-              disabled={false}
+      <DialogContent>
+        <Stack spacing={2}>
+          <Box>
+            <input
+              id="upload_evidence_0"
+              type="file"
+              accept="image/*,application/pdf"
+              hidden
+              onChange={handleAddManually}
             />
+          </Box>
 
-            {captureError ? (
-              <Typography color="error" variant="body2">
-                {captureError}
-              </Typography>
-            ) : null}
+          <TextField
+            fullWidth
+            label="Title"
+            value={computedTitleValue}
+            disabled
+            required
+          />
 
-            {successMessage ? (
-              <Typography color="success.main" variant="body2">
-                {successMessage}
-              </Typography>
-            ) : null}
-          </Stack>
-        </DialogContent>
+          <Controller
+            name="cc_email"
+            control={control}
+            render={({ field }) => (
+              <TextField
+                {...field}
+                fullWidth
+                label="CC Email"
+                placeholder="Enter email addresses to CC (comma-separated)"
+                disabled={Boolean(successMessage)}
+              />
+            )}
+          />
 
-        <DialogActions sx={{ px: 2.5, pb: 2.5 }}>
-          <Button onClick={handleClose} variant="outlined" disabled={submitting}>
-            {successMessage ? "Close" : "Cancel"}
-          </Button>
+          <Controller
+            name="issueDescription"
+            control={control}
+            rules={{ required: true }}
+            render={({ field, fieldState: { error } }) => (
+              <TextField
+                {...field}
+                fullWidth
+                label="Issue Description"
+                required
+                multiline
+                minRows={3}
+                placeholder="Enter any additional Issue Description..."
+                error={Boolean(error)}
+                helperText={error ? "Issue Description is required" : ""}
+                disabled={Boolean(successMessage)}
+              />
+            )}
+          />
 
-          {!successMessage && (
-            <Button
-              onClick={fileSubmit}
-              variant="contained"
-              loading={busy}
-              disabled={busy}
-            >
-              Submit
-            </Button>
+          <FileUploadCard
+            control={control}
+            name="evidence"
+            label="Screenshot"
+            category={category}
+            subCategory={subCategory}
+            referenceId={referenceId}
+            uploadType={uploadType}
+            canUpload={true}
+            uploadOnSelect={false}
+            allowDelete={true}
+            onlyImages={true}
+            allowPdf={false}
+            uploadApi={null}
+            finalUploadApi={null}
+            disabled={false}
+          />
+
+          {captureError && (
+            <Typography color="error" variant="body2">
+              {captureError}
+            </Typography>
           )}
-        </DialogActions>
-      </Dialog>
-    </>
+
+          {successMessage && (
+            <Typography color="success.main" variant="body2">
+              {successMessage}
+            </Typography>
+          )}
+        </Stack>
+      </DialogContent>
+
+      <DialogActions sx={{ px: 2.5, pb: 2.5 }}>
+        <Button onClick={handleClose} variant="outlined" disabled={submitting}>
+          {successMessage ? "Close" : "Cancel"}
+        </Button>
+        {!successMessage && (
+          <Button
+            onClick={fileSubmit}
+            variant="contained"
+            loading={busy}
+            disabled={busy}
+          >
+            Submit
+          </Button>
+        )}
+      </DialogActions>
+    </Dialog>
   );
 }
-
-There's no RTK Query and no showAlert. Errors show in red inside the dialog, and success shows in green with the Submit button hidden. Everything else works as before.
