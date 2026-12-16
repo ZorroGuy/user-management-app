@@ -8,7 +8,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Fab,
   Stack,
   Typography,
   TextField,
@@ -16,51 +15,36 @@ import {
 import { Controller, useForm } from "react-hook-form";
 import FileUploadCard from "@/components/elements/FileUploadCard";
 import { useSelector } from "react-redux";
-import ErrorBoundary from "@/components/common/ErrorBoundary";
-import { useRaiseJiraIssueMutation } from "@/services/api/authApi";
 import { config } from "@/config/config";
 import { useLocation } from "react-router-dom";
 import { API_DEFAULT_CC_RECIPIENTS } from "../../constants/appConstants";
-import { useAlert } from "@/context/AlertContext";
-
-const styles = {
-  fab: {
-    position: "fixed",
-    right: 24,
-    bottom: 24,
-    zIndex: 1500,
-  },
-};
 
 function fileToObjectUrl(file) {
   if (!file) return null;
   return URL.createObjectURL(file);
 }
 
+const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
 export default function FabScreenshotCaptureDialog({
-  fabLabel = "Report issue",
   dialogTitle = "Raise a bug/issue",
   category = "SELFIE",
   subCategory = "screenshot",
   referenceId = "",
   uploadType = "screenshot",
-  onSubmit,
+  onSubmit, // optional: (file, responseData) => void
   onlyFabOnCreateLoanPage = false,
-  // When provided, dialog can be opened externally (e.g., from header menu)
   reportIssueOpen,
   setReportIssueOpen,
 }) {
   const [open, setOpen] = useState(false);
-
   const [capturing, setCapturing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [captureError, setCaptureError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
-  const [error, setError] = useState("");
   const { state } = useLocation();
-  const { showAlert } = useAlert();
-  const [ccEmail, setCcEmail] = useState("");
   const { userData } = useSelector((state) => state.auth);
-  console.log("userData", userData, state);
 
   const userEmailFromStore = useSelector(
     (state) => state?.auth?.userInfo?.userid,
@@ -87,10 +71,7 @@ export default function FabScreenshotCaptureDialog({
       { needle: "/kyc/external", value: "DDE" },
       { needle: "/reference/add", value: "DDE" },
       { needle: "/add-visitor", value: "DDE" },
-      {
-        needle: "/recent-loan-application",
-        value: "Recent Loan Applications",
-      },
+      { needle: "/recent-loan-application", value: "Recent Loan Applications" },
       { needle: "/dashboard-access", value: "Dashboard Access" },
       { needle: "/document-submission", value: "DDE" },
       { needle: "/other-documents/other", value: "DDE" },
@@ -101,28 +82,23 @@ export default function FabScreenshotCaptureDialog({
       { needle: "/cmr-report/cmr", value: "DDE" },
     ];
     if (!path || path === "/") return "Dashboard";
-
     for (const { needle, value } of containsMatch) {
       if (path.includes(needle)) return value;
     }
-
     return "NA";
   }, [path]);
 
-  // Loan type should be derived from redux state (not from pathname).
-  const inferredLoanType =
-    useSelector((state) => state?.auth?.leadData?.loan_type) ||
-    state?.leadDetail?.loan_type;
+  const loanTypeFromRedux = useSelector(
+    (state) => state?.auth?.leadData?.loan_type,
+  );
+  const inferredLoanType = loanTypeFromRedux || state?.leadDetail?.loan_type;
 
   const computedTitleValue = useMemo(() => {
     const leadOrAppNo = leadIdFromRedux
       ? String(leadIdFromRedux)
       : state?.leadDetail?.application_no || undefined;
-    // if (pageLabel !== "QDE" && pageLabel !== "DDE") {
-    //   return `${environmentLabel} | ${pageLabel} ${inferredLoanType ? "|" : ""} ${inferredLoanType||""}`;
-    // }
     return `${environmentLabel} | ${pageLabel} ${inferredLoanType ? "|" : ""} ${inferredLoanType || ""} ${leadOrAppNo ? "|" : ""} ${leadOrAppNo || ""}`;
-  }, [leadIdFromRedux, environmentLabel, pageLabel, inferredLoanType]);
+  }, [leadIdFromRedux, environmentLabel, pageLabel, inferredLoanType, state]);
 
   const form = useForm({
     defaultValues: {
@@ -136,10 +112,6 @@ export default function FabScreenshotCaptureDialog({
   });
 
   const { control, setValue, getValues } = form;
-
-  const [raiseJiraIssue, { isLoading: isRaisingJiraIssue }] =
-    useRaiseJiraIssueMutation();
-
   const objectUrlRef = useRef(null);
 
   const shouldShowFab = useMemo(() => {
@@ -152,11 +124,9 @@ export default function FabScreenshotCaptureDialog({
       URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = null;
     }
-
     if (!selectedFile) return undefined;
 
-    const url = fileToObjectUrl(selectedFile);
-    objectUrlRef.current = url;
+    objectUrlRef.current = fileToObjectUrl(selectedFile);
 
     return () => {
       if (objectUrlRef.current) {
@@ -168,8 +138,8 @@ export default function FabScreenshotCaptureDialog({
 
   const handleCapture = useCallback(async () => {
     setCaptureError("");
+    setSuccessMessage("");
     setCapturing(true);
-
     try {
       await new Promise((r) => setTimeout(r, 0));
 
@@ -199,7 +169,6 @@ export default function FabScreenshotCaptureDialog({
 
       setSelectedFile(file);
       setValue("evidence", file);
-
       setOpen(true);
     } catch (e) {
       setCaptureError("Screenshot capture failed. Please try again.");
@@ -225,58 +194,51 @@ export default function FabScreenshotCaptureDialog({
   const handleClose = () => {
     setOpen(false);
     form.reset();
-
     setCaptureError("");
+    setSuccessMessage("");
+    setSubmitting(false);
     if (objectUrlRef.current) {
       URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = null;
     }
-
     setSelectedFile(null);
-
-    // Reset react-hook-form fields.
     setValue("issueDescription", "");
     setValue("evidence", null);
-    setReportIssueOpen(false);
+    setReportIssueOpen?.(false);
   };
 
   const fileSubmit = useCallback(async () => {
-    setCapturing(true);
     setCaptureError("");
+    setSuccessMessage("");
 
-    const issueDescriptionValue = getValues("issueDescription");
-    const trimmedIssueDescription = issueDescriptionValue?.trim?.() ?? "";
-
+    // 1. Validate description
+    const trimmedIssueDescription =
+      getValues("issueDescription")?.trim?.() ?? "";
     if (!trimmedIssueDescription) {
       await form.trigger("issueDescription");
       return;
     }
 
+    // 2. Validate screenshot
     const evidenceValue = getValues("evidence");
     if (!evidenceValue || !(evidenceValue instanceof File)) {
       setCaptureError("Please attach a screenshot/image before submitting.");
       return;
     }
-    let isValid = true;
-    let cc_mail = getValues("cc_email")
+
+    // 3. Validate CC emails
+    const cc_mail = (getValues("cc_email") || "")
       .split(",")
       .map((mail) => mail.trim())
       .filter(Boolean);
-    console.log("cc_mail", cc_mail);
-    const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
-    if (cc_mail?.length > 0) {
-      for (const mail of cc_mail) {
-        if (!emailRegex.test(mail)) {
-          showAlert("error", `Invalid CC email: ${mail}`, "Error Message");
-          return;
-        }
-      }
+    const invalidMail = cc_mail.find((mail) => !EMAIL_REGEX.test(mail));
+    if (invalidMail) {
+      setCaptureError(`Invalid CC email: ${invalidMail}`);
+      return;
     }
-    if (trimmedIssueDescription === "" || !trimmedIssueDescription) {
-      return false;
-    }
-    const form_data = new FormData();
+
+    // 4. Build payload
     const payload = {
       email: userData?.emailID ?? "",
       summary: computedTitleValue,
@@ -288,15 +250,19 @@ export default function FabScreenshotCaptureDialog({
       contact_no: userData?.mobileNo,
       priority: "High",
       recipients: API_DEFAULT_CC_RECIPIENTS.concat(cc_mail),
-      attachment: evidenceValue ? evidenceValue.name : "",
+      attachment: evidenceValue.name,
     };
+
+    const form_data = new FormData();
     form_data.append("data", JSON.stringify(payload));
     form_data.append("file", evidenceValue);
 
+    // 5. Call API
+    setSubmitting(true);
     try {
-      let response = await fetch(
+      const response = await fetch(
         config.JIRA_TICKET_RAISE +
-        config.API_ENDPOINTS.JIRA_TICKET.RAISE_JIRA_TICKET,
+          config.API_ENDPOINTS.JIRA_TICKET.RAISE_JIRA_TICKET,
         {
           method: "POST",
           body: form_data,
@@ -306,38 +272,47 @@ export default function FabScreenshotCaptureDialog({
         },
       );
 
-      const data = await response?.json();
+      let data = null;
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
+      }
 
-      if (response?.status === 400) {
-        showAlert("error", data?.detail?.message, "Error Message");
-      }
-      if (response?.status === 200) {
-        showAlert(
-          "success",
-          `${(data?.ticket_key || data?.detail?.existing_tickets?.join(", ")) + ": Jira issue raised successfully. Please check your email for updates."}`,
-          "Success Message",
+      if (!response.ok) {
+        setCaptureError(
+          data?.detail?.message ||
+            data?.message ||
+            `Failed to raise issue (status ${response.status}). Please try again.`,
         );
+        return;
       }
-      onSubmit?.(evidenceValue);
-      form.reset();
-      setCapturing(false);
-      handleClose();
+
+      const ticketKey =
+        data?.ticket_key || data?.detail?.existing_tickets?.join(", ") || "";
+      setSuccessMessage(
+        `${ticketKey ? ticketKey + ": " : ""}Jira issue raised successfully. Please check your email for updates.`,
+      );
+      onSubmit?.(evidenceValue, data);
     } catch (e) {
-      setCaptureError("Failed to raise issue. Please try again.");
       console.error(e);
-      setCapturing(false);
+      setCaptureError(
+        "Failed to raise issue. Please check your network and try again.",
+      );
+    } finally {
+      setSubmitting(false);
     }
   }, [
     form,
     getValues,
     onSubmit,
-    raiseJiraIssue,
     computedTitleValue,
     leadIdFromRedux,
+    pageLabel,
+    state,
+    userData,
   ]);
 
-  // When opened externally (e.g., via header menu), still render dialog
-  // even if fab isn't shown.
   const shouldRenderFab = shouldShowFab;
   const shouldRenderDialog = Boolean(reportIssueOpen) || shouldShowFab;
 
@@ -345,23 +320,16 @@ export default function FabScreenshotCaptureDialog({
     if (reportIssueOpen) {
       handleCapture();
     }
-  }, [reportIssueOpen])
+  }, [reportIssueOpen]);
 
   if (!shouldRenderFab && !shouldRenderDialog) return null;
 
+  const busy = submitting || capturing;
 
   return (
     <>
-
-      <Dialog
-        open={open}
-        onClose={handleClose}
-        fullWidth
-        maxWidth="sm"
-      >
-        <DialogTitle padding={"13px 13px !important"}>
-          {dialogTitle}
-        </DialogTitle>
+      <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
+        <DialogTitle padding={"13px 13px !important"}>{dialogTitle}</DialogTitle>
 
         <DialogContent>
           <Stack spacing={2}>
@@ -397,9 +365,11 @@ export default function FabScreenshotCaptureDialog({
                     fullWidth
                     label="CC Email"
                     placeholder="Enter email addresses to CC (comma-separated)"
+                    disabled={Boolean(successMessage)}
                   />
                 )}
               />
+
               <Controller
                 name="issueDescription"
                 control={control}
@@ -416,6 +386,7 @@ export default function FabScreenshotCaptureDialog({
                     placeholder="Enter any additional Issue Description..."
                     error={Boolean(error)}
                     helperText={error ? "Issue Description is required" : ""}
+                    disabled={Boolean(successMessage)}
                   />
                 )}
               />
@@ -438,71 +409,40 @@ export default function FabScreenshotCaptureDialog({
               finalUploadApi={null}
               disabled={false}
             />
+
             {captureError ? (
               <Typography color="error" variant="body2">
                 {captureError}
               </Typography>
             ) : null}
+
+            {successMessage ? (
+              <Typography color="success.main" variant="body2">
+                {successMessage}
+              </Typography>
+            ) : null}
           </Stack>
         </DialogContent>
 
-        <DialogActions
-          sx={{ px: 2.5, pb: 2.5 }}
-          disabled={isRaisingJiraIssue || capturing}
-        >
-          <Button onClick={handleClose} variant="outlined">
-            Cancel
+        <DialogActions sx={{ px: 2.5, pb: 2.5 }}>
+          <Button onClick={handleClose} variant="outlined" disabled={submitting}>
+            {successMessage ? "Close" : "Cancel"}
           </Button>
 
-          <Button
-            onClick={fileSubmit}
-            variant="contained"
-            loading={isRaisingJiraIssue || capturing}
-          >
-            Submit
-          </Button>
+          {!successMessage && (
+            <Button
+              onClick={fileSubmit}
+              variant="contained"
+              loading={busy}
+              disabled={busy}
+            >
+              Submit
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
     </>
   );
 }
 
-
-    raiseJiraIssue: builder.mutation({
-
-      query: (payload) => ({
-
-        baseUrl: config.JIRA_TICKET_RAISE,
-
-        url: config.API_ENDPOINTS.JIRA_TICKET.RAISE_JIRA_TICKET,
-
-        method: "POST",
-
-        body: payload,
-
-        customHeaders: {
-
-          Authorization: `Bearer ${import.meta.env.VITE_JIRA_TICKET_TOKEN}`,
-
-        },
-
-      }),
-
-    }),
-
- JIRA_TICKET_RAISE: "https://lapig.chola.murugappa.com/cseljiraapi/1.0.0",
-
-
-
-  JIRA_TICKET: {
-
-    RAISE_JIRA_TICKET: "/ticket/create-with-attachment",
-
-  },
-
-
-
-
-
-
-
+There's no RTK Query and no showAlert. Errors show in red inside the dialog, and success shows in green with the Submit button hidden. Everything else works as before.
