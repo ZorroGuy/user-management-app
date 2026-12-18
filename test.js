@@ -1,431 +1,720 @@
-/* eslint-disable react/prop-types */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import html2canvas from "html2canvas";
+import { Controller, useForm } from "react-hook-form";
 import {
+  Alert,
+  AlertTitle,
   Box,
   Button,
+  CircularProgress,
+  Collapse,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  Fab,
+  IconButton,
   Stack,
-  Typography,
   TextField,
+  Typography,
 } from "@mui/material";
-import { Controller, useForm } from "react-hook-form";
-import FileUploadCard from "@/components/elements/FileUploadCard";
-import { useSelector } from "react-redux";
-import { useLocation } from "react-router-dom";
+import BugReportIcon from "@mui/icons-material/BugReport";
+import CloseIcon from "@mui/icons-material/Close";
+import CloudUploadRoundedIcon from "@mui/icons-material/CloudUploadRounded";
+import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
+import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
+import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
+import PhotoLibraryIcon from "@mui/icons-material/PhotoLibrary";
 
-// ================== CONFIG (dummy) ==================
-const JIRA_API_URL = "https://dummy-api.example.com/ticket/create-with-attachment";
-const DEFAULT_CC_RECIPIENTS = []; // e.g. ["team@company.com"]
+// ---------- Constants ----------
+
+// const env = process.env.REACT_APP_ENV;
+const env = process.env.REACT_APP_ENV;
+console.log(env);
+
+const JIRA_BASE_URL = "https://lapig.chola.murugappa.com/cseljiraapi/1.0.0";
+
+const DEFAULT_JIRA_TICKET_URL = `${JIRA_BASE_URL}/ticket/create-with-attachment`;
+
+const DEFAULT_CC_RECIPIENTS = [
+  "CSELLOS@chola.murugappa.com",
+  "manikandansk@chola.murugappa.com",
+  "manojkumarbs@chola.murugappa.com",
+  "nakkeeranj@chola.murugappa.com",
+  "ashwinrajr@chola.murugappa.com",
+  "mdwasim@chola.murugappa.com",
+  "santhoshkumarm@chola.murugappa.com",
+];
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
 const EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
-// ================== API FUNCTION ==================
-async function raiseJiraTicket(payload, file, token) {
+// First matching path wins. Anything else shows "NA".
+const PAGE_LABELS = [
+  ["/create-loan", "QDE"],
+  ["/recent-loan-application", "Recent Loan Applications"],
+  ["/dashboard-access", "Dashboard Access"],
+  ["/user-profile", "Profile"],
+  ["/loan-application", "DDE"],
+  ["/eligibility", "DDE"],
+  ["/banking", "DDE"],
+  ["/employment", "DDE"],
+  ["/kyc/external", "DDE"],
+  ["/reference/add", "DDE"],
+  ["/add-visitor", "DDE"],
+  ["/add-visit", "DDE"],
+  ["/document-submission", "DDE"],
+  ["/other-documents/other", "DDE"],
+  ["/credit-queue", "DDE"],
+  ["/loan-summary", "DDE"],
+  ["/cmr-report/cmr", "DDE"],
+];
+
+// ---------- Helpers ----------
+
+const getEnvLabel = () => (env === "PROD" ? "PROD" : "UAT");
+
+const getPageLabel = (pathname = "") => {
+  const path = pathname.toLowerCase();
+  if (!path || path === "/") return "Dashboard";
+
+  const match = PAGE_LABELS.find(([route]) => path.includes(route));
+  return match ? match[1] : "NA";
+};
+
+// react-router keeps navigation state in history.state.usr
+const getRouterState = () => window.history.state?.usr || {};
+
+const buildIssueTitle = ({ pageLabel, loanType, leadNo }) =>
+  [getEnvLabel(), pageLabel, loanType, leadNo].filter(Boolean).join(" | ");
+
+const parseEmails = (text = "") =>
+  text
+    .split(",")
+    .map((email) => email.trim())
+    .filter(Boolean);
+
+const findInvalidEmail = (emails) =>
+  emails.find((email) => !EMAIL_REGEX.test(email));
+
+const validateImage = (file) => {
+  if (!file.type.startsWith("image/")) return "Only image files are allowed.";
+  if (file.size > MAX_FILE_SIZE) return "File size should be less than 5 MB.";
+  return "";
+};
+
+const captureScreenshot = async () => {
+  const canvas = await html2canvas(document.body, {
+    useCORS: true,
+    backgroundColor: "white",
+    logging: false,
+    scale: 1,
+    scrollX: 0,
+    scrollY: 0,
+    windowWidth: document.documentElement.scrollWidth,
+    windowHeight: document.documentElement.scrollHeight,
+  });
+
+  const blob = await new Promise((resolve) =>
+    canvas.toBlob(resolve, "image/png"),
+  );
+  if (!blob) throw new Error("Empty screenshot");
+
+  return new File([blob], `screenshot_${Date.now()}.png`, {
+    type: "image/png",
+  });
+};
+
+const raiseJiraIssue = async ({ url, token, payload, file }) => {
   const formData = new FormData();
   formData.append("data", JSON.stringify(payload));
-  if (file) formData.append("file", file);
+  formData.append("file", file);
 
-  try {
-    const response = await fetch(JIRA_API_URL, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData,
-    });
+  const response = await fetch(url, {
+    method: "POST",
+    body: formData,
+    headers: { Authorization: `Bearer ${token}` },
+  });
 
-    let data = null;
-    try {
-      data = await response.json();
-    } catch {
-      data = null;
-    }
+  const data = await response.json().catch(() => ({}));
+  return { ok: response.status === 200, status: response.status, data };
+};
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        status: response.status,
-        data,
-        error:
-          data?.detail?.message ||
-          data?.message ||
-          `Request failed with status ${response.status}`,
-      };
-    }
-    return { ok: true, status: response.status, data, error: null };
-  } catch {
-    return {
-      ok: false,
-      status: 0,
-      data: null,
-      error: "Network error. Please check your connection and try again.",
-    };
-  }
+// ---------- Styles ----------
+
+const uploadBoxSx = (hasError) => ({
+  border: hasError ? "1px dashed red" : "1.5px dashed #B0BEC5",
+  borderRadius: 3,
+  minHeight: 190,
+  width: "100%",
+  background: "linear-gradient(180deg, #f9fcff 0%, #eef5fc 100%)",
+  display: "flex",
+  justifyContent: "center",
+  alignItems: "center",
+  p: 2,
+});
+
+const panelSx = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: 2,
+  width: "100%",
+  maxWidth: 420,
+  p: { xs: 2, sm: 2.5 },
+  borderRadius: 3,
+  border: "1px solid rgba(135, 164, 194, 0.28)",
+  background:
+    "linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(242,247,252,0.98) 100%)",
+  boxShadow: "0 14px 36px rgba(22, 69, 114, 0.10)",
+};
+
+const previewFrameSx = {
+  position: "relative",
+  width: "100%",
+  maxWidth: 340,
+  minHeight: 190,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  overflow: "hidden",
+  borderRadius: 3,
+  border: "1px solid rgba(143, 170, 197, 0.35)",
+  background:
+    "linear-gradient(180deg, rgba(246,250,254,1) 0%, rgba(231,239,247,1) 100%)",
+};
+
+const deleteButtonSx = {
+  position: "absolute",
+  top: 12,
+  right: 12,
+  width: 34,
+  height: 34,
+  background: "rgba(255,255,255,0.96)",
+  boxShadow: "0 8px 18px rgba(12, 32, 52, 0.18)",
+  "&:hover": { background: "#fff" },
+};
+
+const actionButtonSx = {
+  flex: 1,
+  minHeight: 48,
+  borderRadius: 3,
+  fontWeight: 700,
+  textTransform: "none",
+  boxShadow: "none",
+};
+
+const galleryButtonSx = {
+  ...actionButtonSx,
+  color: "#24507b",
+  borderColor: "rgba(60, 99, 135, 0.26)",
+  backgroundColor: "rgba(255,255,255,0.88)",
+};
+
+const cameraButtonSx = {
+  ...actionButtonSx,
+  color: "#fff",
+  background: "linear-gradient(135deg, #1f6fb2 0%, #174f8a 100%)",
+};
+
+const labelSx = {
+  color: "#244361",
+  fontSize: "0.95rem",
+  fontWeight: 800,
+  textAlign: "center",
+};
+
+const hintSx = {
+  color: "#5B6B82",
+  fontWeight: 600,
+  textAlign: "center",
+};
+
+const ALERT_BORDER_COLORS = {
+  success: "#2E7D32",
+  error: "#D32F2F",
+  warning: "#ED6C02",
+  info: "#0288D1",
+};
+
+// ---------- Small components ----------
+
+function AlertMessage({ alert, onClose }) {
+  useEffect(() => {
+    if (!alert) return undefined;
+    const timer = setTimeout(onClose, 5000);
+    return () => clearTimeout(timer);
+  }, [alert, onClose]);
+
+  return (
+    <Box
+      sx={{
+        position: "fixed",
+        bottom: "2.5%",
+        left: 10,
+        right: 10,
+        zIndex: 9000,
+      }}
+    >
+      <Collapse in={Boolean(alert)}>
+        {alert && (
+          <Alert
+            severity={alert.severity}
+            action={
+              <IconButton size="small" color="inherit" onClick={onClose}>
+                <CloseIcon fontSize="inherit" />
+              </IconButton>
+            }
+            sx={{
+              mt: 2,
+              borderRadius: 2,
+              alignItems: "center",
+              border: `1px solid ${ALERT_BORDER_COLORS[alert.severity]}`,
+            }}
+          >
+            {alert.title && <AlertTitle>{alert.title}</AlertTitle>}
+            {alert.message}
+          </Alert>
+        )}
+      </Collapse>
+    </Box>
+  );
 }
 
-// ================== COMPONENT ==================
+function ScreenshotUpload({ value, onChange, hasError, onInvalidFile }) {
+  const galleryInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+
+  useEffect(() => {
+    if (!value) {
+      setPreviewUrl("");
+      return undefined;
+    }
+    const url = URL.createObjectURL(value);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [value]);
+
+  const handleFileChange = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const errorMessage = validateImage(file);
+    if (errorMessage) {
+      onInvalidFile(errorMessage);
+      return;
+    }
+    onChange(file);
+  };
+
+  return (
+    <Box sx={uploadBoxSx(hasError)}>
+      <input
+        ref={galleryInputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={handleFileChange}
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={handleFileChange}
+      />
+
+      <Box sx={panelSx}>
+        {previewUrl ? (
+          <>
+            <Box>
+              <Typography sx={labelSx}>Screenshot</Typography>
+              <Typography variant="body2" sx={hintSx}>
+                Image selected. You can replace it using Gallery or Camera.
+              </Typography>
+            </Box>
+            <Box sx={previewFrameSx}>
+              <img
+                src={previewUrl}
+                alt="Screenshot preview"
+                style={{
+                  display: "block",
+                  width: "100%",
+                  maxHeight: 240,
+                  objectFit: "contain",
+                }}
+              />
+              <IconButton
+                aria-label="Remove screenshot"
+                onClick={() => onChange(null)}
+                sx={deleteButtonSx}
+              >
+                <DeleteForeverIcon fontSize="small" color="error" />
+              </IconButton>
+            </Box>
+          </>
+        ) : (
+          <>
+            <EmptyUploadIcon />
+            <Box>
+              <Typography sx={labelSx}>Screenshot</Typography>
+              <Typography variant="body2" sx={{ ...hintSx, maxWidth: 320 }}>
+                Choose an image from your gallery or capture a fresh photo.
+              </Typography>
+            </Box>
+          </>
+        )}
+
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+            gap: 1.25,
+            width: "100%",
+            maxWidth: 360,
+          }}
+        >
+          <Button
+            variant="outlined"
+            startIcon={<PhotoLibraryIcon />}
+            onClick={() => galleryInputRef.current?.click()}
+            sx={galleryButtonSx}
+          >
+            Gallery
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<PhotoCameraIcon />}
+            onClick={() => cameraInputRef.current?.click()}
+            sx={cameraButtonSx}
+          >
+            Camera
+          </Button>
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+function EmptyUploadIcon() {
+  return (
+    <Box
+      sx={{
+        position: "relative",
+        width: 96,
+        height: 96,
+        borderRadius: "30px",
+        display: "grid",
+        placeItems: "center",
+        background:
+          "radial-gradient(circle at top, #ffffff 0%, #eef5ff 52%, #d7e7fb 100%)",
+        border: "1px solid #bfd5ee",
+        boxShadow: "0 16px 34px rgba(15, 76, 129, 0.16)",
+      }}
+    >
+      <Box
+        sx={{
+          width: 58,
+          height: 58,
+          borderRadius: "20px",
+          display: "grid",
+          placeItems: "center",
+          background: "linear-gradient(135deg, #ffffff 0%, #f4f9ff 100%)",
+          border: "1px solid rgba(66, 105, 142, 0.14)",
+        }}
+      >
+        <ImageOutlinedIcon sx={{ fontSize: 30, color: "#2d5f91" }} />
+      </Box>
+      <Box
+        sx={{
+          position: "absolute",
+          left: 8,
+          bottom: 8,
+          width: 28,
+          height: 28,
+          borderRadius: "50%",
+          display: "grid",
+          placeItems: "center",
+          color: "#fff",
+          background: "linear-gradient(135deg, #1f6fb2 0%, #174f8a 100%)",
+        }}
+      >
+        <CloudUploadRoundedIcon sx={{ fontSize: 16 }} />
+      </Box>
+      <Box
+        sx={{
+          position: "absolute",
+          right: 8,
+          bottom: 8,
+          px: 0.75,
+          py: 0.35,
+          borderRadius: 999,
+          fontSize: "0.66rem",
+          fontWeight: 800,
+          color: "#24507b",
+          backgroundColor: "rgba(255,255,255,0.92)",
+          border: "1px solid rgba(66, 105, 142, 0.16)",
+        }}
+      >
+        IMG
+      </Box>
+    </Box>
+  );
+}
+
+// ---------- Main component ----------
+
+const EMPTY_FORM = { screenshot: null, ccEmails: "", description: "" };
+
 export default function FabScreenshotCaptureDialog({
-  token = "DUMMY_TOKEN_123",
+  reportIssueOpen = false,
+  setReportIssueOpen = () => {},
+  showFab = false,
   dialogTitle = "Raise a bug/issue",
-  category = "SELFIE",
-  subCategory = "screenshot",
-  referenceId = "",
-  uploadType = "screenshot",
-  onSubmit, // optional: (file, responseData) => void
-  onlyFabOnCreateLoanPage = false,
-  reportIssueOpen,
-  setReportIssueOpen,
+  userData = {}, // { emailID, mobileNo }
+  leadId = "",
+  loanType = "",
+  jiraTicketUrl = DEFAULT_JIRA_TICKET_URL,
+  jiraToken = process.env.VITE_JIRA_TICKET_TOKEN,
+  defaultCcRecipients = DEFAULT_CC_RECIPIENTS,
+  onSubmit,
 }) {
   const [open, setOpen] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [captureError, setCaptureError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
-  const [selectedFile, setSelectedFile] = useState(null);
-  const { state } = useLocation();
-  const { userData } = useSelector((state) => state.auth);
+  const [errorText, setErrorText] = useState("");
+  const [alert, setAlert] = useState(null);
 
-  const userEmailFromStore = useSelector(
-    (state) => state?.auth?.userInfo?.userid,
-  );
-  const leadIdFromRedux = useSelector(
-    (state) => state?.auth?.leadData?.lead_id,
-  );
-  const loanTypeFromRedux = useSelector(
-    (state) => state?.auth?.leadData?.loan_type,
-  );
-
-  const environmentLabel = useMemo(() => {
-    const env = import.meta.env.VITE_APP_ENV;
-    return env === "prod" ? "PROD" : "UAT";
-  }, []);
-
-  const path = window?.location?.pathname?.toLowerCase?.() || "";
-
-  const pageLabel = useMemo(() => {
-    const containsMatch = [
-      { needle: "/create-loan", value: "QDE" },
-      { needle: "/loan-application", value: "DDE" },
-      { needle: "/eligibility", value: "DDE" },
-      { needle: "/banking", value: "DDE" },
-      { needle: "/employment", value: "DDE" },
-      { needle: "/kyc/external", value: "DDE" },
-      { needle: "/reference/add", value: "DDE" },
-      { needle: "/add-visitor", value: "DDE" },
-      { needle: "/recent-loan-application", value: "Recent Loan Applications" },
-      { needle: "/dashboard-access", value: "Dashboard Access" },
-      { needle: "/document-submission", value: "DDE" },
-      { needle: "/other-documents/other", value: "DDE" },
-      { needle: "/credit-queue", value: "DDE" },
-      { needle: "/add-visit", value: "DDE" },
-      { needle: "/loan-summary", value: "DDE" },
-      { needle: "/user-profile", value: "Profile" },
-      { needle: "/cmr-report/cmr", value: "DDE" },
-    ];
-    if (!path || path === "/") return "Dashboard";
-    for (const { needle, value } of containsMatch) {
-      if (path.includes(needle)) return value;
-    }
-    return "NA";
-  }, [path]);
-
-  const inferredLoanType = loanTypeFromRedux || state?.leadDetail?.loan_type;
-
-  const computedTitleValue = useMemo(() => {
-    const leadOrAppNo = leadIdFromRedux
-      ? String(leadIdFromRedux)
-      : state?.leadDetail?.application_no || undefined;
-    return `${environmentLabel} | ${pageLabel} ${inferredLoanType ? "|" : ""} ${inferredLoanType || ""} ${leadOrAppNo ? "|" : ""} ${leadOrAppNo || ""}`;
-  }, [leadIdFromRedux, environmentLabel, pageLabel, inferredLoanType, state]);
-
-  const form = useForm({
-    defaultValues: {
-      evidence: null,
-      title: computedTitleValue,
-      reporterEmail: userEmailFromStore ?? "",
-      issueDescription: "",
-      cc_email: "",
-    },
+  const { control, handleSubmit, reset, setValue } = useForm({
+    defaultValues: EMPTY_FORM,
   });
 
-  const { control, setValue, getValues } = form;
-  const objectUrlRef = useRef(null);
+  const routerState = getRouterState();
+  const leadDetail = routerState.leadDetail || {};
+  const pageLabel = getPageLabel(window.location.pathname);
+  const leadNo = leadId ? String(leadId) : leadDetail.application_no;
+  const title = buildIssueTitle({
+    pageLabel,
+    loanType: loanType || leadDetail.loan_type,
+    leadNo,
+  });
 
-  const shouldShowFab = useMemo(() => {
-    if (!onlyFabOnCreateLoanPage) return true;
-    return window?.location?.pathname?.includes("/create-loan");
-  }, [onlyFabOnCreateLoanPage]);
+  const showAlert = (severity, message, alertTitle = "") =>
+    setAlert({ severity, message, title: alertTitle });
 
-  // Manage preview URL for selected file
-  useEffect(() => {
-    if (objectUrlRef.current) {
-      URL.revokeObjectURL(objectUrlRef.current);
-      objectUrlRef.current = null;
-    }
-    if (!selectedFile) return undefined;
-    objectUrlRef.current = URL.createObjectURL(selectedFile);
-    return () => {
-      if (objectUrlRef.current) {
-        URL.revokeObjectURL(objectUrlRef.current);
-        objectUrlRef.current = null;
-      }
-    };
-  }, [selectedFile]);
+  const closeAlert = useCallback(() => setAlert(null), []);
 
-  // Take screenshot of the page
-  const handleCapture = useCallback(async () => {
-    setCaptureError("");
-    setSuccessMessage("");
+  const startReport = async () => {
+    setErrorText("");
     setCapturing(true);
     try {
-      await new Promise((r) => setTimeout(r, 0));
-      const canvas = await html2canvas(document.body, {
-        useCORS: true,
-        backgroundColor: "white",
-        logging: false,
-        scale: 1,
-        scrollX: 0,
-        scrollY: 0,
-        windowWidth: document.documentElement.scrollWidth,
-        windowHeight: document.documentElement.scrollHeight,
+      const file = await captureScreenshot();
+      setValue("screenshot", file);
+    } catch (error) {
+      console.error(error);
+      setErrorText("Screenshot capture failed. Please upload an image.");
+    } finally {
+      setCapturing(false);
+      setOpen(true);
+    }
+  };
+
+  // Open when the parent sets reportIssueOpen (e.g. from a header menu)
+  useEffect(() => {
+    if (reportIssueOpen) startReport();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reportIssueOpen]);
+
+  const resetAndClose = () => {
+    setOpen(false);
+    setErrorText("");
+    reset(EMPTY_FORM);
+    setReportIssueOpen(false);
+  };
+
+  const closeDialog = () => {
+    if (!submitting) resetAndClose();
+  };
+
+  const submitIssue = async ({ screenshot, ccEmails, description }) => {
+    setErrorText("");
+
+    if (!screenshot) {
+      setErrorText("Please attach a screenshot/image before submitting.");
+      return;
+    }
+
+    const ccList = parseEmails(ccEmails);
+    const invalidEmail = findInvalidEmail(ccList);
+    if (invalidEmail) {
+      showAlert("error", `Invalid CC email: ${invalidEmail}`, "Error Message");
+      return;
+    }
+
+    const payload = {
+      email: userData?.emailID ?? "",
+      summary: title,
+      description: description.trim(),
+      lead_application_no: leadId ? String(leadId) : "",
+      app_stage_parent: pageLabel,
+      zone: leadDetail.zone || "",
+      source_branch: leadDetail.branch || "",
+      contact_no: userData?.mobileNo,
+      priority: "High",
+      recipients: [...defaultCcRecipients, ...ccList],
+      attachment: screenshot.name,
+    };
+
+    setSubmitting(true);
+    try {
+      const { ok, status, data } = await raiseJiraIssue({
+        url: jiraTicketUrl,
+        token: jiraToken,
+        payload,
+        file: screenshot,
       });
 
-      const blob = await new Promise((resolve) =>
-        canvas.toBlob((b) => resolve(b), "image/png"),
-      );
-      if (!blob) {
-        setCaptureError("Unable to capture screenshot. Please try again.");
+      if (!ok) {
+        const message =
+          status === 400 && data?.detail?.message
+            ? data.detail.message
+            : "Failed to raise issue. Please try again.";
+        showAlert("error", message, "Error Message");
         return;
       }
 
-      const file = new File([blob], `screenshot_${Date.now()}.png`, {
-        type: "image/png",
-      });
-      setSelectedFile(file);
-      setValue("evidence", file);
-      setOpen(true);
-    } catch (e) {
-      console.error(e);
-      setCaptureError("Screenshot capture failed. Please try again.");
+      const ticket =
+        data?.ticket_key || data?.detail?.existing_tickets?.join(", ");
+      showAlert(
+        "success",
+        `${ticket}: Jira issue raised successfully. Please check your email for updates.`,
+        "Success Message",
+      );
+      onSubmit?.(screenshot);
+      resetAndClose();
+    } catch (error) {
+      console.error(error);
+      setErrorText("Failed to raise issue. Please try again.");
     } finally {
-      setCapturing(false);
+      setSubmitting(false);
     }
-  }, [setValue]);
-
-  const handleAddManually = useCallback(
-    (e) => {
-      const file = e?.target?.files?.[0];
-      e.target.value = "";
-      if (!file) return;
-      setSelectedFile(file);
-      setValue("evidence", file);
-    },
-    [setValue],
-  );
-
-  const handleClose = () => {
-    setOpen(false);
-    form.reset();
-    setCaptureError("");
-    setSuccessMessage("");
-    setSubmitting(false);
-    setSelectedFile(null);
-    setValue("issueDescription", "");
-    setValue("evidence", null);
-    setReportIssueOpen?.(false);
   };
 
-  // Submit
-  const fileSubmit = useCallback(async () => {
-    setCaptureError("");
-    setSuccessMessage("");
-
-    // 1. Description
-    const description = getValues("issueDescription")?.trim?.() ?? "";
-    if (!description) {
-      await form.trigger("issueDescription");
-      return;
-    }
-
-    // 2. Screenshot
-    const evidence = getValues("evidence");
-    if (!evidence || !(evidence instanceof File)) {
-      setCaptureError("Please attach a screenshot/image before submitting.");
-      return;
-    }
-
-    // 3. CC emails
-    const ccList = (getValues("cc_email") || "")
-      .split(",")
-      .map((m) => m.trim())
-      .filter(Boolean);
-    const invalidMail = ccList.find((m) => !EMAIL_REGEX.test(m));
-    if (invalidMail) {
-      setCaptureError(`Invalid CC email: ${invalidMail}`);
-      return;
-    }
-
-    // 4. Payload
-    const payload = {
-      email: userData?.emailID ?? "",
-      summary: computedTitleValue,
-      description,
-      lead_application_no: leadIdFromRedux ? String(leadIdFromRedux) : "",
-      app_stage_parent: pageLabel,
-      zone: state?.leadDetail?.zone || "",
-      source_branch: state?.leadDetail?.branch || "",
-      contact_no: userData?.mobileNo,
-      priority: "High",
-      recipients: DEFAULT_CC_RECIPIENTS.concat(ccList),
-      attachment: evidence.name,
-    };
-
-    // 5. API call
-    setSubmitting(true);
-    const result = await raiseJiraTicket(payload, evidence, token);
-    setSubmitting(false);
-
-    if (!result.ok) {
-      setCaptureError(result.error);
-      return;
-    }
-
-    const ticketKey =
-      result.data?.ticket_key ||
-      result.data?.detail?.existing_tickets?.join(", ") ||
-      "";
-    setSuccessMessage(
-      `${ticketKey ? ticketKey + ": " : ""}Jira issue raised successfully. Please check your email for updates.`,
-    );
-    onSubmit?.(evidence, result.data);
-  }, [
-    form,
-    getValues,
-    onSubmit,
-    computedTitleValue,
-    leadIdFromRedux,
-    pageLabel,
-    state,
-    userData,
-    token,
-  ]);
-
-  // Open dialog when triggered from outside (e.g. header menu)
-  useEffect(() => {
-    if (reportIssueOpen) handleCapture();
-  }, [reportIssueOpen]);
-
-  const shouldRenderDialog = Boolean(reportIssueOpen) || shouldShowFab;
-  if (!shouldShowFab && !shouldRenderDialog) return null;
-
-  const busy = submitting || capturing;
-
   return (
-    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
-      <DialogTitle padding={"13px 13px !important"}>{dialogTitle}</DialogTitle>
+    <>
+      {showFab && (
+        <Fab
+          color="primary"
+          aria-label="Report issue"
+          onClick={startReport}
+          disabled={capturing || open}
+          sx={{ position: "fixed", right: 24, bottom: 24, zIndex: 1500 }}
+          data-html2canvas-ignore="true"
+        >
+          {capturing ? (
+            <CircularProgress size={22} color="inherit" />
+          ) : (
+            <BugReportIcon />
+          )}
+        </Fab>
+      )}
 
-      <DialogContent>
-        <Stack spacing={2}>
-          <Box>
-            <input
-              id="upload_evidence_0"
-              type="file"
-              accept="image/*,application/pdf"
-              hidden
-              onChange={handleAddManually}
+      <Dialog open={open} onClose={closeDialog} fullWidth maxWidth="sm">
+        <DialogTitle>{dialogTitle}</DialogTitle>
+
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <TextField
+              fullWidth
+              label="Title"
+              value={title}
+              disabled
+              required
             />
-          </Box>
 
-          <TextField
-            fullWidth
-            label="Title"
-            value={computedTitleValue}
-            disabled
-            required
-          />
+            <Controller
+              name="ccEmails"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  fullWidth
+                  label="CC Email"
+                  placeholder="Enter email addresses to CC (comma-separated)"
+                />
+              )}
+            />
 
-          <Controller
-            name="cc_email"
-            control={control}
-            render={({ field }) => (
-              <TextField
-                {...field}
-                fullWidth
-                label="CC Email"
-                placeholder="Enter email addresses to CC (comma-separated)"
-                disabled={Boolean(successMessage)}
-              />
+            <Controller
+              name="description"
+              control={control}
+              rules={{ validate: (text) => Boolean(text.trim()) }}
+              render={({ field, fieldState }) => (
+                <TextField
+                  {...field}
+                  fullWidth
+                  required
+                  multiline
+                  minRows={3}
+                  label="Issue Description"
+                  placeholder="Enter any additional Issue Description..."
+                  error={Boolean(fieldState.error)}
+                  helperText={
+                    fieldState.error ? "Issue Description is required" : ""
+                  }
+                />
+              )}
+            />
+
+            <Controller
+              name="screenshot"
+              control={control}
+              render={({ field }) => (
+                <ScreenshotUpload
+                  value={field.value}
+                  onChange={field.onChange}
+                  hasError={Boolean(errorText) && !field.value}
+                  onInvalidFile={(message) =>
+                    showAlert("error", message, "Error Message")
+                  }
+                />
+              )}
+            />
+
+            {errorText && (
+              <Typography color="error" variant="body2">
+                {errorText}
+              </Typography>
             )}
-          />
+          </Stack>
+        </DialogContent>
 
-          <Controller
-            name="issueDescription"
-            control={control}
-            rules={{ required: true }}
-            render={({ field, fieldState: { error } }) => (
-              <TextField
-                {...field}
-                fullWidth
-                label="Issue Description"
-                required
-                multiline
-                minRows={3}
-                placeholder="Enter any additional Issue Description..."
-                error={Boolean(error)}
-                helperText={error ? "Issue Description is required" : ""}
-                disabled={Boolean(successMessage)}
-              />
-            )}
-          />
-
-          <FileUploadCard
-            control={control}
-            name="evidence"
-            label="Screenshot"
-            category={category}
-            subCategory={subCategory}
-            referenceId={referenceId}
-            uploadType={uploadType}
-            canUpload={true}
-            uploadOnSelect={false}
-            allowDelete={true}
-            onlyImages={true}
-            allowPdf={false}
-            uploadApi={null}
-            finalUploadApi={null}
-            disabled={false}
-          />
-
-          {captureError && (
-            <Typography color="error" variant="body2">
-              {captureError}
-            </Typography>
-          )}
-
-          {successMessage && (
-            <Typography color="success.main" variant="body2">
-              {successMessage}
-            </Typography>
-          )}
-        </Stack>
-      </DialogContent>
-
-      <DialogActions sx={{ px: 2.5, pb: 2.5 }}>
-        <Button onClick={handleClose} variant="outlined" disabled={submitting}>
-          {successMessage ? "Close" : "Cancel"}
-        </Button>
-        {!successMessage && (
+        <DialogActions sx={{ px: 2.5, pb: 2.5 }}>
           <Button
-            onClick={fileSubmit}
+            variant="outlined"
+            onClick={closeDialog}
+            disabled={submitting}
+          >
+            Cancel
+          </Button>
+          <Button
             variant="contained"
-            loading={busy}
-            disabled={busy}
+            onClick={handleSubmit(submitIssue)}
+            disabled={submitting}
+            startIcon={
+              submitting ? <CircularProgress size={16} color="inherit" /> : null
+            }
           >
             Submit
           </Button>
-        )}
-      </DialogActions>
-    </Dialog>
+        </DialogActions>
+      </Dialog>
+
+      <AlertMessage alert={alert} onClose={closeAlert} />
+    </>
   );
 }
